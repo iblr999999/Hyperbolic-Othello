@@ -1,0 +1,5205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>雙曲平面 {4,6} 雙子黑白棋</title>
+  <style>
+    :root {
+      --bg-app: #0d1117;
+      --bg-panel: #161b22;
+      --bg-card: #1f242d;
+      --bg-hover: #29303d;
+      --border: #30363d;
+      --text-main: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #d4af37;
+      --accent-soft: rgba(212, 175, 55, 0.16);
+      --ok: #3fb950;
+      --warn: #f85149;
+      --btn-bg: #21262d;
+      --btn-border: #363b42;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* 頂部標題列 */
+    header {
+      height: 48px;
+      padding: 0 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-badge {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(212, 175, 55, 0.4);
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .header-tip {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 主工作區 */
+    main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* 左側畫布區 */
+    .board-stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #141a24 0%, #090c10 100%);
+      overflow: hidden;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas#gameCanvas:active {
+      cursor: grabbing;
+    }
+
+    canvas#gameCanvas.can-click {
+      cursor: pointer;
+    }
+
+    /* 畫布角落浮動提示 */
+    .canvas-overlay-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+      z-index: 5;
+    }
+
+    #btnResetView {
+      pointer-events: auto;
+      background: rgba(22, 27, 34, 0.88);
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
+    .turn-pill {
+      pointer-events: auto;
+      background: rgba(22, 27, 34, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .turn-pill.gameover-highlight {
+      background: rgba(212, 175, 55, 0.22);
+      border-color: var(--accent);
+      color: #f8e396;
+      font-weight: 800;
+      box-shadow: 0 4px 18px rgba(212, 175, 55, 0.32);
+    }
+
+    .stone-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .stone-dot.black {
+      background: radial-gradient(circle at 35% 35%, #4a5568, #090b0e);
+    }
+
+    .stone-dot.white {
+      background: radial-gradient(circle at 35% 35%, #ffffff, #cbd5e1);
+    }
+
+    .toast-banner {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(22, 27, 34, 0.94);
+      border: 1px solid var(--accent);
+      color: var(--text-main);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+      z-index: 60;
+    }
+
+    .toast-banner.show {
+      opacity: 1;
+    }
+
+    /* 終局結果卡（位於棋盤畫布容器中央，不遮擋右側邊欄） */
+    .endgame-dialog-wrap {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(9, 12, 16, 0.46);
+      backdrop-filter: blur(3px);
+      z-index: 12;
+      pointer-events: auto;
+    }
+
+    .endgame-dialog-wrap.open {
+      display: flex;
+    }
+
+    .endgame-card {
+      width: min(360px, 90%);
+      max-width: 90%;
+      background: rgba(22, 27, 34, 0.96);
+      border: 1.5px solid var(--accent);
+      border-radius: 14px;
+      padding: 20px 18px 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .endgame-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      padding: 4px 16px;
+      border-radius: 999px;
+    }
+
+    .endgame-title.black-win {
+      color: #e6edf3;
+      background: linear-gradient(135deg, #2b3340, #0d1117);
+      border: 1px solid #6e7681;
+    }
+
+    .endgame-title.white-win {
+      color: #0d1117;
+      background: linear-gradient(135deg, #ffffff, #cbd5e1);
+      border: 1px solid #ffffff;
+    }
+
+    .endgame-title.draw-game {
+      color: #f5d77f;
+      background: var(--accent-soft);
+      border: 1px solid rgba(212, 175, 55, 0.5);
+    }
+
+    .endgame-score {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .endgame-diff {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .endgame-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding-bottom: 4px;
+    }
+
+    .endgame-actions {
+      width: 100%;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 2px;
+    }
+
+    .endgame-actions button {
+      flex: 1 1 auto;
+      min-width: 104px;
+      padding: 8px 12px;
+      font-weight: 600;
+    }
+
+    .endgame-actions button.primary-btn {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #f5d77f;
+    }
+
+    /* 一子模式常駐提醒條 */
+    .onestone-notice {
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid rgba(212, 175, 55, 0.42);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: #ebd99f;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .onestone-notice-link {
+      flex-shrink: 0;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent);
+      color: #f5d77f;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+
+    /* 右側控制與資訊欄：內部採 flex 排版，讓棋譜卡片填滿剩餘高度而不讓整條邊欄捲動 */
+    aside.sidebar {
+      width: 364px;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      min-height: 0;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      flex-shrink: 0;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      letter-spacing: 0.4px;
+      flex-shrink: 0;
+    }
+
+    /* 比分板 */
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .score-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .score-box.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.3);
+    }
+
+    .score-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .score-val {
+      font-size: 20px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 控制按鈕群 */
+    .control-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .control-row.single {
+      grid-template-columns: 1fr;
+    }
+
+    .control-row:last-child {
+      margin-bottom: 0;
+    }
+
+    button, select, input[type="number"] {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-main);
+      background: var(--btn-bg);
+      border: 1px solid var(--btn-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+
+    button, select {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .kbd-hint {
+      font-size: 10.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 4px;
+      padding: 0 4px;
+      line-height: 1.35;
+      letter-spacing: 0;
+    }
+
+    button.toggle-active .kbd-hint {
+      color: #f5d77f;
+      border-color: rgba(212, 175, 55, 0.45);
+      background: rgba(212, 175, 55, 0.15);
+    }
+
+    input[type="number"] {
+      width: 100%;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    button:hover:not(:disabled), select:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: #484f58;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled, select:disabled, input[type="number"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.toggle-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #f5d77f;
+    }
+
+    select {
+      width: 100%;
+      padding: 7px 10px;
+      outline: none;
+    }
+
+    .komi-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .komi-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding-left: 2px;
+    }
+
+    .komi-help-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--btn-bg);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: help;
+      flex-shrink: 0;
+    }
+
+    /* 貼目實驗室覆蓋全螢幕面板 (Modal) */
+    .lab-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 12, 16, 0.78);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .lab-modal-backdrop.open {
+      display: flex;
+    }
+
+    .lab-modal {
+      width: min(920px, 100%);
+      max-height: 92dvh;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lab-modal-header {
+      padding: 12px 16px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lab-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lab-modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .lab-coarse-tip {
+      background: rgba(212, 175, 55, 0.14);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      color: #f5d77f;
+      border-radius: 8px;
+      padding: 7px 11px;
+      font-size: 12px;
+      display: none;
+    }
+
+    .lab-controls-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .lab-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .lab-field label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .lab-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .lab-action-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .lab-action-btns button.primary-btn,
+    button.lab-accent-btn {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #f5d77f;
+      font-weight: 700;
+      min-width: 84px;
+    }
+
+    .lab-progress-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lab-progress-bar-wrap {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-app);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .lab-progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #b89225, #f5d77f);
+      transition: width 0.15s ease;
+    }
+
+    .lab-orange-warn {
+      background: rgba(210, 153, 34, 0.16);
+      border: 1px solid rgba(210, 153, 34, 0.5);
+      color: #f0b754;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    /* 並列比較卡片：komi=0 推算 vs 驗證建議貼目 */
+    .lab-compare-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 8px 0;
+    }
+
+    .lab-recommend-box {
+      background: rgba(212, 175, 55, 0.1);
+      border: 1px solid rgba(212, 175, 55, 0.38);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .lab-verify-box {
+      background: rgba(56, 139, 253, 0.1);
+      border: 1px solid rgba(56, 139, 253, 0.38);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .lab-recommend-main {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f5d77f;
+    }
+
+    .lab-verify-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #79c0ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lab-recommend-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .lab-verify-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
+      align-items: end;
+    }
+
+    .lab-verify-result {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-main);
+      background: rgba(13, 17, 23, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lab-bias-warn {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f0b754;
+      margin-top: 3px;
+      display: none;
+    }
+
+    /* 分差分佈長條圖容器 */
+    .lab-chart-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .lab-chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .lab-chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    canvas#labHistCanvas {
+      display: block;
+      width: 100%;
+      height: 170px;
+      cursor: default;
+    }
+
+    /* 套用與匯出工具列 */
+    .lab-export-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .lab-export-bar button {
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    .lab-fallback-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+    }
+
+    .lab-fallback-box.open {
+      display: flex;
+    }
+
+    .lab-fallback-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #f5d77f;
+    }
+
+    .lab-fallback-textarea {
+      width: 100%;
+      height: 92px;
+      background: var(--bg-app);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      resize: vertical;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .lab-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .lab-stat-box {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .lab-stat-k {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .lab-stat-v {
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .lab-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+
+    table.lab-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    table.lab-table th,
+    table.lab-table td {
+      padding: 7px 10px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.lab-table th:first-child,
+    table.lab-table td:first-child {
+      text-align: left;
+      font-weight: 700;
+    }
+
+    table.lab-table th {
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    table.lab-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.lab-table tr.highlight-row {
+      background: rgba(212, 175, 55, 0.14);
+    }
+
+    @media (max-width: 760px) {
+      .lab-controls-grid,
+      .lab-summary-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .lab-compare-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* 棋譜面板：填滿邊欄剩餘高度，僅在內部清單捲動 */
+    .history-card {
+      flex: 1 1 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 120px;
+      overflow: hidden;
+    }
+
+    .history-table-wrap {
+      flex: 1 1 0;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+
+    .history-table-wrap::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .history-table-wrap::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 4px;
+    }
+
+    .history-header-row {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 38px 36px 1fr 48px;
+      align-items: center;
+      padding: 4px 8px;
+      background: #131820;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .history-header-row span:nth-child(2) {
+      text-align: center;
+    }
+
+    .history-header-row span:last-child {
+      text-align: right;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .move-item {
+      display: grid;
+      grid-template-columns: 38px 36px 1fr 48px;
+      align-items: center;
+      padding: 4px 8px;
+      border-left: 2px solid transparent;
+      border-bottom: 1px solid rgba(48, 54, 61, 0.35);
+      font-size: 11.5px;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: background 0.1s, border-color 0.1s;
+    }
+
+    .move-item:nth-child(odd) {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .move-item:nth-child(even) {
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .move-item:hover {
+      background: var(--bg-hover);
+    }
+
+    .move-item.latest {
+      border-left-color: var(--accent);
+      background: rgba(212, 175, 55, 0.12);
+    }
+
+    .move-item.selected {
+      border-left-color: var(--accent);
+      background: rgba(212, 175, 55, 0.22);
+    }
+
+    .move-item.pass-row {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+
+    .move-num {
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      font-size: 11px;
+    }
+
+    .move-color-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .move-color-cell .stone-dot {
+      width: 11px;
+      height: 11px;
+    }
+
+    .move-pos-cell {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .move-item.pass-row .move-pos-cell {
+      font-weight: 400;
+    }
+
+    .move-detail {
+      color: var(--text-muted);
+      font-size: 11px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .empty-history {
+      color: var(--text-muted);
+      font-size: 12px;
+      text-align: center;
+      padding: 18px 0;
+    }
+
+    /* 手機與窄螢幕自適應 */
+    @media (max-width: 820px) {
+      body {
+        height: auto;
+        min-height: 100dvh;
+        overflow-y: auto;
+      }
+      main {
+        flex-direction: column;
+        overflow: visible;
+      }
+      .board-stage {
+        height: 46dvh;
+        flex: none;
+      }
+      aside.sidebar {
+        width: 100%;
+        flex: 1 0 auto;
+        overflow: visible;
+        border-left: none;
+        border-top: 1px solid var(--border);
+        padding: 10px;
+      }
+      .history-card {
+        flex: 1 0 auto;
+        min-height: 185px;
+      }
+      .history-table-wrap {
+        min-height: 145px;
+        max-height: 260px;
+      }
+      .header-tip {
+        display: none;
+      }
+      .kbd-hint {
+        display: none;
+      }
+      .endgame-card {
+        padding: 14px 14px 12px;
+        gap: 7px;
+      }
+      .endgame-title {
+        font-size: 20px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span id="headerTitle">雙曲平面雙子黑白棋</span>
+      <span class="brand-badge" id="headerBadge">{4,6} 正方形鑲嵌 · 96 格</span>
+    </div>
+    <div class="header-tip" id="headerTip">點擊兩格之間的邊標示同時落兩子 · 拖曳畫布平移雙曲視角</div>
+  </header>
+
+  <main>
+    <!-- 畫布區 -->
+    <section class="board-stage" id="boardStage">
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="canvas-overlay-top">
+        <div class="turn-pill" id="turnIndicator">
+          <span class="stone-dot black" id="turnDot"></span>
+          <span id="turnText">黑方回合</span>
+        </div>
+        <button id="btnResetView" title="將視角移回中央頂點 (C / 0)">重設視角 <kbd class="kbd-hint">C</kbd></button>
+      </div>
+
+      <div class="toast-banner" id="toastBanner"></div>
+
+      <!-- 終局結果卡（位於棋盤區域中央，不會自動消失） -->
+      <div class="endgame-dialog-wrap" id="endgameDialogWrap">
+        <div class="endgame-card" id="endgameCard" role="dialog" aria-modal="true" aria-label="對局終局結果">
+          <div class="endgame-title" id="endgameTitle">黑方獲勝</div>
+          <div class="endgame-score" id="endgameScore">黑 0 : 白 0</div>
+          <div class="endgame-diff" id="endgameDiff">勝出 0 分</div>
+          <div class="endgame-meta" id="endgameMeta">兩子模式 · 96 格 · 貼目 0</div>
+          <div class="endgame-actions">
+            <button class="primary-btn" id="btnEndgameRestart" title="重新開局 (R)">再來一局 <kbd class="kbd-hint">R</kbd></button>
+            <button id="btnEndgameInspect" title="關閉結果卡查看棋盤 (Esc)">查看棋盤 <kbd class="kbd-hint">Esc</kbd></button>
+            <button id="btnEndgameSwitchTwo" style="display: none;">改玩兩子模式</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 側邊欄 -->
+    <aside class="sidebar">
+      <!-- 比分與狀態 -->
+      <div class="card">
+        <div class="card-title">
+          <span>目前盤面</span>
+          <span id="validCountLabel">合法落點：0（上一步翻 0 顆）</span>
+        </div>
+        <div class="score-grid">
+          <div class="score-box active" id="scoreBoxBlack">
+            <div class="score-label">
+              <span class="stone-dot black"></span>
+              <span>黑棋</span>
+            </div>
+            <div class="score-val" id="scoreBlack">3</div>
+          </div>
+          <div class="score-box" id="scoreBoxWhite">
+            <div class="score-label">
+              <span class="stone-dot white"></span>
+              <span>白棋</span>
+            </div>
+            <div class="score-val" id="scoreWhite">3</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作與模式 -->
+      <div class="card">
+        <div class="card-title">對局設定與操作</div>
+        <div class="control-row single">
+          <select id="ruleModeSelect" aria-label="規則模式">
+            <option value="two" selected>規則：兩子模式（預設）</option>
+            <option value="one">規則：一子模式</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <select id="modeSelect" aria-label="對戰模式">
+            <option value="pvp" selected>對戰：雙人同機</option>
+            <option value="ai-white">對電腦（AI 執白）</option>
+            <option value="ai-black">對電腦（AI 執黑）</option>
+          </select>
+          <select id="aiLevelSelect" aria-label="AI 難度">
+            <option value="beginner">AI 難度：入門</option>
+            <option value="normal" selected>AI 難度：普通</option>
+            <option value="hard">AI 難度：困難</option>
+            <option value="master">AI 難度：大師</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <select id="sizeSelect" aria-label="棋盤大小">
+            <option value="60">棋盤：60 格</option>
+            <option value="96" selected>棋盤：96 格（預設）</option>
+            <option value="132">棋盤：132 格</option>
+            <option value="180">棋盤：180 格</option>
+          </select>
+          <select id="komiSelect" aria-label="貼目（白棋加分）">
+            <option value="0" selected>貼目（白棋加分）：0</option>
+            <option value="0.5">貼目（白棋加分）：+0.5</option>
+            <option value="1">貼目（白棋加分）：+1</option>
+            <option value="1.5">貼目（白棋加分）：+1.5</option>
+            <option value="2">貼目（白棋加分）：+2</option>
+            <option value="2.5">貼目（白棋加分）：+2.5</option>
+            <option value="3">貼目（白棋加分）：+3</option>
+            <option value="3.5">貼目（白棋加分）：+3.5</option>
+            <option value="4">貼目（白棋加分）：+4</option>
+            <option value="4.5">貼目（白棋加分）：+4.5</option>
+            <option value="5">貼目（白棋加分）：+5</option>
+            <option value="5.5">貼目（白棋加分）：+5.5</option>
+            <option value="6">貼目（白棋加分）：+6</option>
+          </select>
+        </div>
+        <div class="komi-row">
+          <span class="komi-hint" id="komiHintText">96 格建議約 +4（僅供參考）</span>
+          <span class="komi-help-icon" id="komiHelpIcon" title="依 AI 自我對弈（每步 800 次模擬、200 局）推算；真人對局可能略有差異，可用貼目實驗室自行驗證。">?</span>
+        </div>
+        <div class="control-row">
+          <button id="btnAIHint" title="請 AI 推薦目前最佳落點 (H)">AI 推薦一步 <kbd class="kbd-hint">H</kbd></button>
+          <button id="btnToggleHints" class="toggle-active" title="切換顯示合法落點標記 (L)">顯示合法落點 <kbd class="kbd-hint">L</kbd></button>
+        </div>
+        <div class="control-row">
+          <button id="btnToggleIds" title="切換顯示棋盤格子編號 (I)">顯示格子編號 <kbd class="kbd-hint">I</kbd></button>
+          <button id="btnUndo" title="悔棋回到上一手 (Z / Backspace)">悔棋 <kbd class="kbd-hint">Z</kbd></button>
+        </div>
+        <div class="control-row">
+          <button id="btnRestart" title="重新開始新對局 (R)">重新開始 <kbd class="kbd-hint">R</kbd></button>
+          <button id="btnDemo" title="開始或暫停 AI 自動演示 (D)"><span id="btnDemoLabel">自動演示</span> <kbd class="kbd-hint">D</kbd></button>
+        </div>
+        <div class="control-row single">
+          <button id="btnOpenKomiLab" title="開啟貼目實驗室 (K)">貼目實驗室 <kbd class="kbd-hint">K</kbd></button>
+        </div>
+      </div>
+
+      <!-- 一子模式常駐提醒條（僅一子模式顯示於棋盤資訊區上方） -->
+      <div class="onestone-notice" id="oneStoneNoticeBar" style="display: none;">
+        <span>一子模式是認識雙曲平面的入門版；此規則下先手黑棋幾乎必勝。想要比較平衡的對局，請改玩兩子模式。</span>
+        <button type="button" class="onestone-notice-link" id="btnNoticeSwitchTwo">改玩兩子模式</button>
+      </div>
+
+      <!-- 棋譜面板 -->
+      <div class="card history-card">
+        <div class="card-title">
+          <span>對局棋譜</span>
+          <span id="moveTotalLabel">共 0 手</span>
+        </div>
+        <div class="history-table-wrap" id="historyScrollWrap">
+          <div class="history-header-row">
+            <span>序號</span>
+            <span>顏色</span>
+            <span>走法</span>
+            <span>翻轉</span>
+          </div>
+          <div class="history-list" id="historyList">
+            <div class="empty-history">尚未落子</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 貼目實驗室覆蓋全螢幕面板 -->
+  <div class="lab-modal-backdrop" id="komiLabBackdrop">
+    <div class="lab-modal" role="dialog" aria-modal="true" aria-label="貼目實驗室">
+      <div class="lab-modal-header">
+        <div class="lab-modal-title">
+          <span>貼目實驗室</span>
+          <span class="brand-badge" id="labWorkerBadge">獨立背景運算</span>
+        </div>
+        <button id="btnCloseKomiLab" title="關閉貼目實驗室 (Esc / K)">關閉 <kbd class="kbd-hint">Esc</kbd></button>
+      </div>
+      <div class="lab-modal-body">
+        <div class="lab-coarse-tip" id="labCoarseTip">
+          自我對弈很耗電也很耗時，建議在桌機執行
+        </div>
+
+        <div class="card">
+          <div class="card-title">實驗參數（與主對局完全獨立）</div>
+          <div class="lab-controls-grid">
+            <div class="lab-field">
+              <label for="labRuleSelect">規則</label>
+              <select id="labRuleSelect">
+                <option value="two">兩子模式</option>
+                <option value="one">一子模式</option>
+              </select>
+            </div>
+            <div class="lab-field">
+              <label for="labSizeSelect">棋盤大小</label>
+              <select id="labSizeSelect">
+                <option value="60">60 格</option>
+                <option value="96" selected>96 格</option>
+                <option value="132">132 格</option>
+                <option value="180">180 格</option>
+              </select>
+            </div>
+            <div class="lab-field">
+              <label for="labPlayoutsSelect">每步模擬次數</label>
+              <select id="labPlayoutsSelect">
+                <option value="50">50 次</option>
+                <option value="100" selected>100 次</option>
+                <option value="200">200 次</option>
+                <option value="400">400 次</option>
+                <option value="800">800 次</option>
+              </select>
+            </div>
+            <div class="lab-field">
+              <label for="labGamesSelect">對局數</label>
+              <select id="labGamesSelect">
+                <option value="20">20 局</option>
+                <option value="50" selected>50 局</option>
+                <option value="100">100 局</option>
+                <option value="200">200 局</option>
+              </select>
+            </div>
+          </div>
+          <div class="lab-action-bar">
+            <div class="lab-action-btns">
+              <button class="primary-btn" id="btnLabStart">開始</button>
+              <button id="btnLabStop" disabled>停止</button>
+            </div>
+            <div class="lab-progress-meta" id="labProgressText">進度：0 / 50 局 · 平均耗時 — · 預估剩餘 —</div>
+          </div>
+          <div style="margin-top: 8px;">
+            <div class="lab-progress-bar-wrap">
+              <div class="lab-progress-bar-fill" id="labProgressBar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>實驗結果與貼目對照</span>
+            <span id="labStatusLabel">待命中</span>
+          </div>
+
+          <div class="lab-orange-warn" id="labLowSampleWarn">
+            局數偏少，結果僅供參考
+          </div>
+
+          <!-- 並列比較區：komi = 0 推算 vs 貼目感知驗證重跑 -->
+          <div class="lab-compare-grid">
+            <div class="lab-recommend-box">
+              <div class="lab-recommend-main" id="labRecommendText">建議貼目（komi = 0 推算）：—</div>
+              <div class="lab-recommend-note">根據 AI 自我對弈（komi = 0）的分差中位數；此為近似值，局數少時誤差大。</div>
+            </div>
+
+            <div class="lab-verify-box">
+              <div class="lab-verify-title">
+                <span>驗證建議貼目（貼目感知重跑）</span>
+              </div>
+              <div class="lab-verify-controls">
+                <div class="lab-field">
+                  <label for="labVerifyKomiInput">驗證貼目（0–20）</label>
+                  <input type="number" id="labVerifyKomiInput" min="0" max="20" step="0.5" value="0" />
+                </div>
+                <div class="lab-field">
+                  <label for="labVerifyGamesSelect">驗證局數</label>
+                  <select id="labVerifyGamesSelect">
+                    <option value="20">20 局</option>
+                    <option value="50" selected>50 局</option>
+                    <option value="100">100 局</option>
+                  </select>
+                </div>
+                <button class="lab-accent-btn" id="btnLabVerify">驗證</button>
+              </div>
+              <div class="lab-verify-result" id="labVerifyResultText">
+                尚未執行驗證重跑（每步 AI 將以指定貼目評估勝負）
+              </div>
+              <div class="lab-bias-warn" id="labVerifyBiasWarn"></div>
+            </div>
+          </div>
+
+          <!-- 分差分佈長條圖 -->
+          <div class="lab-chart-box">
+            <div class="lab-chart-header">
+              <span>分差分佈圖（橫軸：黑 − 白 整數分差，縱軸：局數）</span>
+              <div class="lab-chart-legend">
+                <span><span class="legend-dot" style="background: #58a6ff;"></span>分差 0 基準</span>
+                <span><span class="legend-dot" style="background: #ffd700;"></span>建議貼目位置</span>
+              </div>
+            </div>
+            <canvas id="labHistCanvas"></canvas>
+          </div>
+
+          <!-- 套用與匯出操作列 -->
+          <div class="lab-export-bar">
+            <button id="btnLabApplyMain" disabled>套用到主對局</button>
+            <button id="btnLabUpdateHint" disabled>更新貼目提示</button>
+            <button id="btnLabCopyCsv" disabled>複製結果</button>
+            <button id="btnLabCopyRaw" disabled>複製原始分差</button>
+          </div>
+
+          <!-- 剪貼簿失敗時的文字框退路 -->
+          <div class="lab-fallback-box" id="labFallbackBox">
+            <div class="lab-fallback-header">
+              <span>自動複製受限，請按 Ctrl+C / Cmd+C 複製下方內容：</span>
+              <button id="btnLabCloseFallback" style="padding: 2px 8px; font-size: 11px;">關閉文字框</button>
+            </div>
+            <textarea class="lab-fallback-textarea" id="labFallbackTextarea" readonly></textarea>
+          </div>
+
+          <div class="lab-summary-grid" style="margin-bottom: 10px;">
+            <div class="lab-stat-box">
+              <span class="lab-stat-k">黑勝 / 白勝 / 平手（貼目 0）</span>
+              <span class="lab-stat-v" id="labStatWLD">—</span>
+            </div>
+            <div class="lab-stat-box">
+              <span class="lab-stat-k">平均分差 ± 標準誤</span>
+              <span class="lab-stat-v" id="labStatMeanSE">—</span>
+            </div>
+            <div class="lab-stat-box">
+              <span class="lab-stat-k">分差中位數 / 平均手數</span>
+              <span class="lab-stat-v" id="labStatMedianMoves">—</span>
+            </div>
+            <div class="lab-stat-box">
+              <span class="lab-stat-k">AI 無效步次數</span>
+              <span class="lab-stat-v" id="labStatInvalid">0 次</span>
+            </div>
+          </div>
+
+          <div class="lab-table-wrap">
+            <table class="lab-table">
+              <thead>
+                <tr>
+                  <th>貼目 K（白棋加分）</th>
+                  <th>黑方勝率（95% 信賴區間）</th>
+                  <th>白方勝率</th>
+                  <th>平手率</th>
+                </tr>
+              </thead>
+              <tbody id="labKomiTableBody">
+                <tr>
+                  <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 14px;">
+                    尚未執行自我對弈，請點擊「開始」
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="text/plain" id="ai-module-src">/*
+ * 兩子黑白棋（雙曲平面 {4,6}）AI 模組：UCT 蒙地卡羅樹搜尋
+ * ---------------------------------------------------------------------------
+ * 單一檔案、無外部相依，可在瀏覽器主執行緒、Web Worker 或 node 使用。
+ * 規則與遊戲的 OthelloRules 完全相同（成對落子、孤立格單子、停手、翻轉取聯集）。
+ *
+ * 用法：
+ *   const ai = TwoStoneAI.create({
+ *     rayTable,        // tiling.rayTable：rayTable[tileId][dir] = 沿途格子編號陣列
+ *     edgeNeighbors    // tiling.tiles.map(t => t.edgeNeighbors.filter(x => x).map(x => x.tileId))
+ *   }, mode);            // mode：'pair'（預設）或 'single'
+ *   const move = ai.chooseMove(board, player, { playouts: 300, timeMs: 1500 });
+ *   // board：長度 N 的陣列，0 空、1 黑、2 白；player：1 或 2
+ *   // 回傳 { type:'pair'|'single', tiles:[a,b?], flipped:[...] }，沒有合法手時回傳 null
+ *   // 呼叫端請用 tiles 在自己的 generateMoves 結果中找出對應的 Move 再執行（並驗證合法）。
+ *
+ * 選項：playouts（模擬次數上限）、timeMs（時間上限，毫秒）、c（探索係數，預設 0.8）、
+ *       komi（貼目，白棋加分，可為 0.5 的倍數，預設 0；AI 會以「含貼目的勝負」為目標）。
+ * 兩個上限任一先到就停止。強度大致隨 playouts 增加而提高。
+ */
+(function (root) {
+  'use strict';
+
+  function create(tiling, mode) {
+    mode = mode || 'pair';
+    const rayTable = tiling.rayTable.map(per => per.map(seq => Int16Array.from(seq)));
+    const nbE = (tiling.edgeNeighbors || []).map(a => Int16Array.from(a));
+    const N = rayTable.length;
+    const stamp = new Int32Array(N); let stampId = 0;
+
+    // 結構上不可翻的格子（沒有任何一條射線以它為中間格）
+    const flippable = new Uint8Array(N);
+    for (let s = 0; s < N; s++) for (let d = 0; d < 8; d++) { const q = rayTable[s][d]; for (let k = 0; k < q.length - 1; k++) flippable[q[k]] = 1; }
+    const stable = new Uint8Array(N); for (let i = 0; i < N; i++) stable[i] = flippable[i] ? 0 : 1;
+
+    function flipsFrom(S, bd, me, opp, out) {
+      const rs = rayTable[S];
+      for (let d = 0; d < 8; d++) {
+        const seq = rs[d], L = seq.length;
+        if (L < 2 || bd[seq[0]] !== opp) continue;
+        let k = 1; while (k < L && bd[seq[k]] === opp) k++;
+        if (k < L && bd[seq[k]] === me) for (let j = 0; j < k; j++) { const x = seq[j]; if (stamp[x] !== stampId) { stamp[x] = stampId; out.push(x); } }
+      }
+    }
+    function touchesOpp(S, bd, opp) { const rs = rayTable[S]; for (let d = 0; d < 8; d++) { const q = rs[d]; if (q.length >= 2 && bd[q[0]] === opp) return true; } return false; }
+
+    // 內部走法：{a, b, flips}，b = -1 表示單子
+    function genMoves(bd, me) {
+      if (mode === 'single') {
+        const opp = me === 1 ? 2 : 1, out = [];
+        for (let X = 0; X < N; X++) {
+          if (bd[X] !== 0 || !touchesOpp(X, bd, opp)) continue;
+          bd[X] = me; stampId++; const f = []; flipsFrom(X, bd, me, opp, f); bd[X] = 0;
+          if (f.length) out.push({ a: X, b: -1, flips: f });
+        }
+        return out;
+      }
+      const opp = me === 1 ? 2 : 1, out = [], touch = new Uint8Array(N);
+      for (let X = 0; X < N; X++) if (bd[X] === 0 && touchesOpp(X, bd, opp)) touch[X] = 1;
+      for (let X = 0; X < N; X++) {
+        if (bd[X] !== 0) continue;
+        const nb = nbE[X]; let hasEmpty = false;
+        for (let i = 0; i < nb.length; i++) {
+          const Y = nb[i]; if (bd[Y] !== 0) continue; hasEmpty = true;
+          if (Y <= X || (!touch[X] && !touch[Y])) continue;
+          bd[X] = me; bd[Y] = me; stampId++; const f = []; flipsFrom(X, bd, me, opp, f); flipsFrom(Y, bd, me, opp, f); bd[X] = 0; bd[Y] = 0;
+          if (f.length) out.push({ a: X, b: Y, flips: f });
+        }
+        if (!hasEmpty && touch[X]) { bd[X] = me; stampId++; const f = []; flipsFrom(X, bd, me, opp, f); bd[X] = 0; if (f.length) out.push({ a: X, b: -1, flips: f }); }
+      }
+      return out;
+    }
+    function applyInPlace(bd, m, me) { bd[m.a] = me; if (m.b >= 0) bd[m.b] = me; for (let i = 0; i < m.flips.length; i++) bd[m.flips[i]] = me; }
+    function count(bd) { let B = 0, W = 0; for (let i = 0; i < N; i++) { if (bd[i] === 1) B++; else if (bd[i] === 2) W++; } return [B, W]; }
+    const toPublic = m => ({ type: m.b >= 0 ? 'pair' : 'single', tiles: m.b >= 0 ? [m.a, m.b] : [m.a], flipped: m.flips.slice() });
+
+    function chooseMove(board, player, opts) {
+      opts = opts || {};
+      const playouts = opts.playouts || 300, C = opts.c === undefined ? 0.8 : opts.c, komi = opts.komi || 0;
+      const now = (typeof performance !== 'undefined') ? () => performance.now() : () => Date.now();
+      const deadline = opts.timeMs ? now() + opts.timeMs : Infinity;
+      const bd0 = Int8Array.from(board);
+      const rootMoves = genMoves(bd0, player);
+      if (rootMoves.length === 0) return null;
+      if (rootMoves.length === 1) return toPublic(rootMoves[0]);
+
+      function order(ms) {
+        for (const m of ms) m.pri = (stable[m.a] ? 3 : 0) + (m.b >= 0 && stable[m.b] ? 3 : 0) + m.flips.length * 0.5 + Math.random() * 0.5;
+        ms.sort((x, y) => y.pri - x.pri);
+      }
+      function resultFor(bd, who) { const c = count(bd), w = c[1] + komi; if (c[0] === w) return 0.5; return ((c[0] > w) ? 1 : 2) === who ? 1 : 0; }
+      function randomPlayout(bd0_, toMove, passed0, who) {
+        const bd = Int8Array.from(bd0_); let pl = toMove, passes = passed0 ? 1 : 0;
+        while (passes < 2) {
+          const mv = genMoves(bd, pl);
+          if (mv.length === 0) { passes++; pl = pl === 1 ? 2 : 1; continue; }
+          passes = 0; applyInPlace(bd, mv[(Math.random() * mv.length) | 0], pl); pl = pl === 1 ? 2 : 1;
+        }
+        return resultFor(bd, who);
+      }
+      const mk = (board_, toMove, mover, move, parent, passed) => ({ board: board_, toMove, mover, move, parent, passed, moves: null, next: 0, children: [], n: 0, w: 0, terminal: false });
+      const root = mk(bd0, player, player === 1 ? 2 : 1, null, null, false);
+      root.moves = rootMoves; order(root.moves);
+
+      for (let it = 0; it < playouts && now() < deadline; it++) {
+        let node = root;
+        while (!node.terminal) {
+          if (node.moves === null) {
+            node.moves = genMoves(node.board, node.toMove);
+            if (node.moves.length === 0) {
+              const opp = node.toMove === 1 ? 2 : 1;
+              if (node.passed || genMoves(node.board, opp).length === 0) { node.terminal = true; break; }
+              node.moves = [{ pass: true }];
+            } else order(node.moves);
+          }
+          if (node.next < node.moves.length) break;
+          let best = null, bs = -1; const ln = Math.log(node.n + 1);
+          for (const ch of node.children) { const s = ch.w / ch.n + C * Math.sqrt(ln / ch.n); if (s > bs) { bs = s; best = ch; } }
+          node = best;
+        }
+        let leaf = node;
+        if (!node.terminal && node.next < node.moves.length) {
+          const m = node.moves[node.next++], opp = node.toMove === 1 ? 2 : 1;
+          let nb, passed = false;
+          if (m.pass) { nb = node.board; passed = true; } else { nb = Int8Array.from(node.board); applyInPlace(nb, m, node.toMove); }
+          leaf = mk(nb, opp, node.toMove, m, node, passed); node.children.push(leaf);
+        }
+        const res = leaf.terminal ? resultFor(leaf.board, player) : randomPlayout(leaf.board, leaf.toMove, leaf.passed, player);
+        for (let nd = leaf; nd !== null; nd = nd.parent) { nd.n++; nd.w += (nd.mover === player) ? res : 1 - res; }
+      }
+      let best = null, bn = -1; for (const ch of root.children) if (ch.n > bn) { bn = ch.n; best = ch; }
+      return toPublic(best ? best.move : rootMoves[0]);
+    }
+
+    function generateMoves(board, player) { return genMoves(Int8Array.from(board), player).map(toPublic); }
+    return { chooseMove, generateMoves, stableTiles: stable, tileCount: N };
+  }
+
+  const api = { create };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.TwoStoneAI = api;
+})(typeof self !== 'undefined' ? self : (typeof globalThis !== 'undefined' ? globalThis : this));</script>
+
+  <script>
+    "use strict";
+
+    /**
+     * =========================================================================
+     * 1. 幾何層 (HyperbolicGeometry)
+     * 雙曲面模型 H^2 = { (x, y, z) | x^2 + y^2 - z^2 = -1, z > 0 }
+     * 勞倫茲內積 <a, b> = ax*bx + ay*by - az*bz
+     * =========================================================================
+     */
+    const HyperbolicGeometry = (() => {
+      function dot(a, b) {
+        return a[0] * b[0] + a[1] * b[1] - a[2] * b[2];
+      }
+
+      // 勞倫茲叉積，滿足 <a, cross(a,b)> = 0 且 <b, cross(a,b)> = 0
+      function lorentzCross(a, b) {
+        return [
+          a[1] * b[2] - a[2] * b[1],
+          a[2] * b[0] - a[0] * b[2],
+          -(a[0] * b[1] - a[1] * b[0])
+        ];
+      }
+
+      function normalizeTimelike(v) {
+        const d = -dot(v, v);
+        const s = 1 / Math.sqrt(Math.max(d, 1e-15));
+        const sign = v[2] < 0 ? -1 : 1;
+        return [v[0] * s * sign, v[1] * s * sign, v[2] * s * sign];
+      }
+
+      function normalizeSpacelike(v) {
+        const d = dot(v, v);
+        const s = 1 / Math.sqrt(Math.max(d, 1e-15));
+        return [v[0] * s, v[1] * s, v[2] * s];
+      }
+
+      // 沿法向量 n 進行雙曲反射：x' = x - 2 * <x, n> / <n, n> * n
+      function reflect(x, n) {
+        const factor = (2 * dot(x, n)) / dot(n, n);
+        const res = [
+          x[0] - factor * n[0],
+          x[1] - factor * n[1],
+          x[2] - factor * n[2]
+        ];
+        return normalizeTimelike(res);
+      }
+
+      // 雙曲距離 arccosh(-<a, b>)
+      function dist(a, b) {
+        const val = Math.max(1.0, -dot(a, b));
+        return Math.acosh(val);
+      }
+
+      // 雙曲面投影至 Poincaré 圓盤複數點 { re, im }
+      function toPoincare(p) {
+        const denom = 1 + p[2];
+        return {
+          re: p[0] / denom,
+          im: p[1] / denom
+        };
+      }
+
+      // Poincaré 圓盤點還原至雙曲面點
+      function fromPoincare(z) {
+        const r2 = z.re * z.re + z.im * z.im;
+        const denom = Math.max(1e-9, 1 - r2);
+        return [
+          (2 * z.re) / denom,
+          (2 * z.im) / denom,
+          (1 + r2) / denom
+        ];
+      }
+
+      // Poincaré 圓盤上的雙曲平移 (Möbius 變換)
+      function mobiusShift(z, a, inverse = false) {
+        const ar = inverse ? -a.re : a.re;
+        const ai = inverse ? -a.im : a.im;
+        const numR = z.re + ar;
+        const numI = z.im + ai;
+        const denR = 1 + (ar * z.re + ai * z.im);
+        const denI = ar * z.im - ai * z.re;
+        const denMag2 = denR * denR + denI * denI;
+        return {
+          re: (numR * denR + numI * denI) / denMag2,
+          im: (numI * denR - numR * denI) / denMag2
+        };
+      }
+
+      // 帶相位旋轉角的雙曲等距變換：正向 e^(i*theta) * (z - a) / (1 - conj(a)*z)，反向為其逆變換
+      function mobiusRotateShift(z, a, theta, inverse = false) {
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        if (inverse) {
+          const shifted = mobiusShift(z, a, true);
+          return {
+            re: shifted.re * cosT - shifted.im * sinT,
+            im: shifted.re * sinT + shifted.im * cosT
+          };
+        } else {
+          const unrot = {
+            re: z.re * cosT + z.im * sinT,
+            im: -z.re * sinT + z.im * cosT
+          };
+          return mobiusShift(unrot, a, false);
+        }
+      }
+
+      // 計算 Poincaré 圓盤上兩點間與單位圓正交的測地線圓弧
+      function geodesicArc(p1, p2) {
+        const x1 = p1.re, y1 = p1.im;
+        const x2 = p2.re, y2 = p2.im;
+        const cross = x1 * y2 - y1 * x2;
+        if (Math.abs(cross) < 1e-7) {
+          return { isLine: true, p1, p2 };
+        }
+        const r1sq = x1 * x1 + y1 * y1;
+        const r2sq = x2 * x2 + y2 * y2;
+        const cx = ((y2 * (r1sq + 1)) - (y1 * (r2sq + 1))) / (2 * cross);
+        const cy = ((x1 * (r2sq + 1)) - (x2 * (r1sq + 1))) / (2 * cross);
+        const radius = Math.sqrt(Math.max(0, cx * cx + cy * cy - 1));
+        const a1 = Math.atan2(y1 - cy, x1 - cx);
+        const a2 = Math.atan2(y2 - cy, x2 - cx);
+        let diff = a2 - a1;
+        while (diff > Math.PI) diff -= 2 * Math.PI;
+        while (diff < -Math.PI) diff += 2 * Math.PI;
+        const anticlockwise = diff < 0;
+        return { isLine: false, cx, cy, radius, a1, a2, anticlockwise };
+      }
+
+      // 雙曲圓 (Poincaré 圓心 c, 雙曲半徑 rho) 轉為歐式圓心與半徑
+      function hyperbolicCircleToEuclidean(c, rho) {
+        const r2 = c.re * c.re + c.im * c.im;
+        const T = Math.tanh(rho / 2);
+        const T2 = T * T;
+        const denom = 1 - T2 * r2;
+        const scale = (1 - T2) / denom;
+        return {
+          cx: c.re * scale,
+          cy: c.im * scale,
+          r: (T * (1 - r2)) / denom
+        };
+      }
+
+      return {
+        dot,
+        lorentzCross,
+        normalizeTimelike,
+        normalizeSpacelike,
+        reflect,
+        dist,
+        toPoincare,
+        fromPoincare,
+        mobiusShift,
+        mobiusRotateShift,
+        geodesicArc,
+        hyperbolicCircleToEuclidean
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * 2. 鑲嵌層 (Tiling46)
+     * 支援可變大小 (60 / 96 / 132 / 180 格)，預建 rayTable
+     * =========================================================================
+     */
+    const Tiling46 = (() => {
+      function pointKey(p) {
+        return `${Math.round(p[0] * 10000)},${Math.round(p[1] * 10000)},${Math.round(p[2] * 10000)}`;
+      }
+
+      function buildCentralSquare() {
+        const coshR = Math.sqrt(3);
+        const sinhR = Math.sqrt(2);
+        const verts = [];
+        for (let k = 0; k < 4; k++) {
+          const theta = (Math.PI / 4) + k * (Math.PI / 2);
+          verts.push([
+            sinhR * Math.cos(theta),
+            sinhR * Math.sin(theta),
+            coshR
+          ]);
+        }
+        const center = [0, 0, 1];
+        return { verts, center, parity: 0 };
+      }
+
+      function generateRawTiles(minCount) {
+        const root = buildCentralSquare();
+        const tiles = [root];
+        const visited = new Map();
+        visited.set(pointKey(root.center), 0);
+
+        let head = 0;
+        while (head < tiles.length && tiles.length < minCount) {
+          const curr = tiles[head++];
+          for (let i = 0; i < 4; i++) {
+            const a = curr.verts[i];
+            const b = curr.verts[(i + 1) % 4];
+            const n = HyperbolicGeometry.normalizeSpacelike(
+              HyperbolicGeometry.lorentzCross(a, b)
+            );
+            const newCenter = HyperbolicGeometry.reflect(curr.center, n);
+            const key = pointKey(newCenter);
+            if (!visited.has(key)) {
+              const newVerts = curr.verts.map(v => HyperbolicGeometry.reflect(v, n));
+              visited.set(key, tiles.length);
+              tiles.push({
+                verts: newVerts,
+                center: newCenter,
+                parity: 1 - curr.parity
+              });
+            }
+          }
+        }
+        return tiles;
+      }
+
+      function selectTopNFromPool(rawTiles, targetN) {
+        const v0 = rawTiles[0].verts[0];
+        const v0Disk = HyperbolicGeometry.toPoincare(v0);
+
+        const enriched = rawTiles.map(t => {
+          const d = HyperbolicGeometry.dist(t.center, v0);
+          const cDisk = HyperbolicGeometry.toPoincare(t.center);
+          const rel = HyperbolicGeometry.mobiusShift(cDisk, v0Disk, true);
+          let angle = Math.atan2(rel.im, rel.re);
+          if (angle < 0) angle += 2 * Math.PI;
+          return { ...t, distToV0: d, angleToV0: angle, centerKey: pointKey(t.center) };
+        });
+
+        enriched.sort((a, b) => {
+          if (Math.abs(a.distToV0 - b.distToV0) > 1e-5) {
+            return a.distToV0 - b.distToV0;
+          }
+          return a.angleToV0 - b.angleToV0;
+        });
+
+        const selected = enriched.slice(0, targetN);
+        const keySet = new Set(selected.map(t => t.centerKey));
+
+        const isCompleteShell = enriched.length > targetN &&
+          (enriched[targetN].distToV0 - enriched[targetN - 1].distToV0 > 1e-3);
+
+        return { selected, v0, keySet, isCompleteShell };
+      }
+
+      function finalizeSelectedTiles(selected) {
+        selected.forEach((t, idx) => {
+          t.id = idx;
+          t.isPlayable = true;
+          const cDisk = HyperbolicGeometry.toPoincare(t.center);
+          const vDisks = t.verts.map(v => HyperbolicGeometry.toPoincare(v));
+          const v0Rel = { re: vDisks[0].re - cDisk.re, im: vDisks[0].im - cDisk.im };
+          const v1Rel = { re: vDisks[1].re - cDisk.re, im: vDisks[1].im - cDisk.im };
+          const cross = v0Rel.re * v1Rel.im - v0Rel.im * v1Rel.re;
+          if (cross < 0) {
+            t.verts.reverse();
+          }
+        });
+        return selected;
+      }
+
+      function buildTopology(tiles) {
+        const centerMap = new Map();
+        tiles.forEach(t => centerMap.set(pointKey(t.center), t.id));
+
+        tiles.forEach(t => {
+          t.edgeNeighbors = [null, null, null, null];
+          for (let i = 0; i < 4; i++) {
+            const a = t.verts[i];
+            const b = t.verts[(i + 1) % 4];
+            const n = HyperbolicGeometry.normalizeSpacelike(
+              HyperbolicGeometry.lorentzCross(a, b)
+            );
+            const nc = HyperbolicGeometry.reflect(t.center, n);
+            const nid = centerMap.get(pointKey(nc));
+            if (nid !== undefined) {
+              const neighbor = tiles[nid];
+              let sharedEdge = -1;
+              const ka = pointKey(a);
+              const kb = pointKey(b);
+              for (let j = 0; j < 4; j++) {
+                const na = pointKey(neighbor.verts[j]);
+                const nb = pointKey(neighbor.verts[(j + 1) % 4]);
+                if ((na === ka && nb === kb) || (na === kb && nb === ka)) {
+                  sharedEdge = j;
+                  break;
+                }
+              }
+              t.edgeNeighbors[i] = { tileId: nid, enterEdge: sharedEdge };
+            }
+          }
+        });
+
+        const vertexToTiles = new Map();
+        tiles.forEach(t => {
+          for (let k = 0; k < 4; k++) {
+            const vk = pointKey(t.verts[k]);
+            if (!vertexToTiles.has(vk)) {
+              vertexToTiles.set(vk, { point: t.verts[k], entries: [] });
+            }
+            vertexToTiles.get(vk).entries.push({ tileId: t.id, vertIdx: k });
+          }
+        });
+
+        vertexToTiles.forEach(vGroup => {
+          const vDisk = HyperbolicGeometry.toPoincare(vGroup.point);
+          vGroup.entries.sort((e1, e2) => {
+            const c1 = HyperbolicGeometry.mobiusShift(
+              HyperbolicGeometry.toPoincare(tiles[e1.tileId].center),
+              vDisk,
+              true
+            );
+            const c2 = HyperbolicGeometry.mobiusShift(
+              HyperbolicGeometry.toPoincare(tiles[e2.tileId].center),
+              vDisk,
+              true
+            );
+            return Math.atan2(c1.im, c1.re) - Math.atan2(c2.im, c2.re);
+          });
+        });
+
+        tiles.forEach(t => {
+          t.stepTable = new Array(8).fill(null);
+
+          for (let i = 0; i < 4; i++) {
+            const edgeInfo = t.edgeNeighbors[i];
+            if (edgeInfo && edgeInfo.enterEdge !== -1) {
+              const exitEdge = (edgeInfo.enterEdge + 2) % 4;
+              t.stepTable[i] = {
+                nextTile: edgeInfo.tileId,
+                nextDir: exitEdge
+              };
+            }
+          }
+
+          for (let k = 0; k < 4; k++) {
+            const vk = pointKey(t.verts[k]);
+            const vGroup = vertexToTiles.get(vk);
+            if (vGroup && vGroup.entries.length === 6) {
+              const pos = vGroup.entries.findIndex(e => e.tileId === t.id && e.vertIdx === k);
+              if (pos !== -1) {
+                const opp = vGroup.entries[(pos + 3) % 6];
+                const exitCorner = (opp.vertIdx + 2) % 4;
+                t.stepTable[4 + k] = {
+                  nextTile: opp.tileId,
+                  nextDir: 4 + exitCorner
+                };
+              }
+            }
+          }
+        });
+
+        return vertexToTiles;
+      }
+
+      function buildRayTable(tiles) {
+        const rayTable = new Array(tiles.length);
+        for (let tId = 0; tId < tiles.length; tId++) {
+          rayTable[tId] = new Array(8);
+          for (let dir = 0; dir < 8; dir++) {
+            const path = [];
+            let currId = tId;
+            let currDir = dir;
+            const visitedStates = new Set();
+
+            while (true) {
+              const stateKey = `${currId}:${currDir}`;
+              if (visitedStates.has(stateKey)) break;
+              visitedStates.add(stateKey);
+
+              const step = tiles[currId].stepTable[currDir];
+              if (!step) break;
+
+              const nextId = step.nextTile;
+              if (nextId === tId) break;
+
+              path.push(nextId);
+              currId = nextId;
+              currDir = step.nextDir;
+            }
+            rayTable[tId][dir] = path;
+          }
+        }
+        return rayTable;
+      }
+
+      function verifyReversibility(tiles) {
+        const oppDir = (d) => (d < 4 ? (d + 2) % 4 : 4 + ((d - 4 + 2) % 4));
+        let errors = 0;
+        let checked = 0;
+
+        for (let tId = 0; tId < tiles.length; tId++) {
+          const tile = tiles[tId];
+          for (let dir = 0; dir < 8; dir++) {
+            const step = tile.stepTable[dir];
+            if (!step) continue;
+            checked++;
+            const revStartDir = oppDir(step.nextDir);
+            const revStep = tiles[step.nextTile].stepTable[revStartDir];
+            const expectedExitDir = oppDir(dir);
+            if (!revStep || revStep.nextTile !== tId || revStep.nextDir !== expectedExitDir) {
+              errors++;
+            }
+          }
+        }
+        return { checked, errors };
+      }
+
+      function build(targetN = 96) {
+        let poolSize = Math.max(1500, targetN * 20);
+        let baseRaw = generateRawTiles(poolSize);
+        let basePick = selectTopNFromPool(baseRaw, targetN);
+        let isNearestVerified = false;
+
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const doublePoolSize = poolSize * 2;
+          const doubleRaw = generateRawTiles(doublePoolSize);
+          const doublePick = selectTopNFromPool(doubleRaw, targetN);
+
+          let identical = basePick.keySet.size === doublePick.keySet.size;
+          if (identical) {
+            for (const key of basePick.keySet) {
+              if (!doublePick.keySet.has(key)) {
+                identical = false;
+                break;
+              }
+            }
+          }
+
+          if (identical) {
+            isNearestVerified = true;
+            break;
+          }
+
+          poolSize = doublePoolSize;
+          baseRaw = doubleRaw;
+          basePick = doublePick;
+        }
+
+        const tiles = finalizeSelectedTiles(basePick.selected);
+        const v0 = basePick.v0;
+        const isCompleteShell = basePick.isCompleteShell;
+        const vertexToTiles = buildTopology(tiles);
+        const reversibility = verifyReversibility(tiles);
+        const rayTable = buildRayTable(tiles);
+
+        // 計算所有格子中心到 V0 的雙曲距離最大值
+        let boardMaxDist = 0;
+        for (let i = 0; i < tiles.length; i++) {
+          if (tiles[i].distToV0 > boardMaxDist) {
+            boardMaxDist = tiles[i].distToV0;
+          }
+        }
+
+        const v0Key = pointKey(v0);
+        const v0Group = vertexToTiles.get(v0Key);
+        const initialRing = v0Group.entries.map(e => e.tileId);
+        const playableSet = new Set(tiles.map(t => t.id));
+
+        return {
+          tiles,
+          v0,
+          boardMaxDist,
+          initialRing,
+          playableSet,
+          playableCount: tiles.length,
+          isNearestVerified,
+          isCompleteShell,
+          reversibility,
+          rayTable
+        };
+      }
+
+      // 一子模式建盤：基於 Tiling46.build(96) 計算可到達集合 closure（36 格）與截斷版 rayTable
+      function buildOneStoneTiling() {
+        const base = build(96);
+        const occ = new Set(base.initialRing);
+        let changed = true;
+
+        while (changed) {
+          changed = false;
+          for (let t = 0; t < base.tiles.length; t++) {
+            if (occ.has(t)) continue;
+            let reachable = false;
+            for (let dir = 0; dir < 8; dir++) {
+              let currId = t;
+              let currDir = dir;
+              const visitedStates = new Set();
+              let inOccSteps = 0;
+
+              while (inOccSteps < 2) {
+                const stateKey = `${currId}:${currDir}`;
+                if (visitedStates.has(stateKey)) break;
+                visitedStates.add(stateKey);
+
+                const step = base.tiles[currId].stepTable[currDir];
+                if (!step) break;
+
+                const nextId = step.nextTile;
+                if (nextId === t) break;
+                if (!occ.has(nextId)) break;
+
+                inOccSteps++;
+                currId = nextId;
+                currDir = step.nextDir;
+              }
+
+              if (inOccSteps >= 2) {
+                reachable = true;
+                break;
+              }
+            }
+
+            if (reachable) {
+              occ.add(t);
+              changed = true;
+            }
+          }
+        }
+
+        let boardMaxDist = 0;
+        for (let i = 0; i < base.tiles.length; i++) {
+          const tile = base.tiles[i];
+          tile.isPlayable = occ.has(tile.id);
+          if (tile.isPlayable && tile.distToV0 > boardMaxDist) {
+            boardMaxDist = tile.distToV0;
+          }
+        }
+
+        // 一子模式專用的 rayTable：每個方向的路徑只保留到（不含）第一個非可玩格
+        const oneStoneRayTable = new Array(base.tiles.length);
+        for (let tId = 0; tId < base.tiles.length; tId++) {
+          oneStoneRayTable[tId] = new Array(8);
+          for (let dir = 0; dir < 8; dir++) {
+            const rawSeq = base.rayTable[tId][dir];
+            const clipped = [];
+            for (let k = 0; k < rawSeq.length; k++) {
+              const cellId = rawSeq[k];
+              if (!occ.has(cellId)) break;
+              clipped.push(cellId);
+            }
+            oneStoneRayTable[tId][dir] = clipped;
+          }
+        }
+
+        return {
+          ...base,
+          boardMaxDist,
+          playableSet: occ,
+          playableCount: occ.size,
+          oneStoneRayTable
+        };
+      }
+
+      return { build, buildOneStoneTiling };
+    })();
+
+    /**
+     * =========================================================================
+     * 3. 規則層 (OthelloRules)
+     * 純函式設計：支援兩子模式（共邊相鄰空格 + 孤立格單子）與一子模式（單子落子）
+     * =========================================================================
+     */
+    const OthelloRules = (() => {
+      const EMPTY = 0;
+      const BLACK = 1;
+      const WHITE = 2;
+
+      function createInitialBoard(tiling) {
+        const board = new Array(tiling.tiles.length).fill(EMPTY);
+        tiling.initialRing.forEach((tileId, idx) => {
+          board[tileId] = idx % 2 === 0 ? BLACK : WHITE;
+        });
+        return board;
+      }
+
+      function getActiveRayTable(tiling, ruleMode) {
+        return ruleMode === "one" && tiling.oneStoneRayTable
+          ? tiling.oneStoneRayTable
+          : tiling.rayTable;
+      }
+
+      function traceRayWithTable(board, tiling, startId, dir, player, rayTable) {
+        const opponent = player === BLACK ? WHITE : BLACK;
+        const rayCells = rayTable[startId][dir];
+        const flipped = [];
+
+        for (let i = 0; i < rayCells.length; i++) {
+          const nextId = rayCells[i];
+          const cell = board[nextId];
+          if (cell === EMPTY) {
+            return null;
+          } else if (cell === opponent) {
+            flipped.push(nextId);
+          } else if (cell === player) {
+            if (flipped.length > 0) {
+              return { flipped, anchorId: nextId };
+            }
+            return null;
+          }
+        }
+        return null;
+      }
+
+      function evaluatePlacement(board, tiling, placedTiles, player, ruleMode = "two") {
+        const rayTable = getActiveRayTable(tiling, ruleMode);
+        for (const id of placedTiles) {
+          if (board[id] !== EMPTY) return null;
+          if (ruleMode === "one" && tiling.playableSet && !tiling.playableSet.has(id)) {
+            return null;
+          }
+        }
+
+        const tempBoard = board.slice();
+        for (const id of placedTiles) {
+          tempBoard[id] = player;
+        }
+
+        const flippedSet = new Set();
+        const rays = [];
+
+        for (const startId of placedTiles) {
+          for (let dir = 0; dir < 8; dir++) {
+            const res = traceRayWithTable(tempBoard, tiling, startId, dir, player, rayTable);
+            if (res && res.flipped.length > 0) {
+              res.flipped.forEach(fid => flippedSet.add(fid));
+              rays.push({
+                dir,
+                path: [startId, ...res.flipped, res.anchorId]
+              });
+            }
+          }
+        }
+
+        const flipped = Array.from(flippedSet);
+        if (flipped.length === 0) return null;
+
+        return {
+          flipped,
+          rays
+        };
+      }
+
+      function generateMoves(board, tiling, player, ruleMode = "two") {
+        const moves = [];
+        const n = tiling.tiles.length;
+
+        if (ruleMode === "one") {
+          for (let a = 0; a < n; a++) {
+            if (tiling.playableSet && !tiling.playableSet.has(a)) continue;
+            if (board[a] !== EMPTY) continue;
+            const evalRes = evaluatePlacement(board, tiling, [a], player, "one");
+            if (evalRes) {
+              moves.push({
+                type: "single",
+                tiles: [a],
+                flipped: evalRes.flipped,
+                rays: evalRes.rays
+              });
+            }
+          }
+          return moves;
+        }
+
+        for (let a = 0; a < n; a++) {
+          if (board[a] !== EMPTY) continue;
+          const neighbors = tiling.tiles[a].edgeNeighbors;
+          for (let e = 0; e < 4; e++) {
+            const nb = neighbors[e];
+            if (!nb) continue;
+            const b = nb.tileId;
+            if (b <= a) continue;
+            if (board[b] !== EMPTY) continue;
+
+            const evalRes = evaluatePlacement(board, tiling, [a, b], player, "two");
+            if (evalRes) {
+              moves.push({
+                type: "pair",
+                tiles: [a, b],
+                flipped: evalRes.flipped,
+                rays: evalRes.rays
+              });
+            }
+          }
+        }
+
+        for (let a = 0; a < n; a++) {
+          if (board[a] !== EMPTY) continue;
+          const neighbors = tiling.tiles[a].edgeNeighbors;
+          let hasEmptyEdgeNeighbor = false;
+          for (let e = 0; e < 4; e++) {
+            const nb = neighbors[e];
+            if (nb && board[nb.tileId] === EMPTY) {
+              hasEmptyEdgeNeighbor = true;
+              break;
+            }
+          }
+          if (!hasEmptyEdgeNeighbor) {
+            const evalRes = evaluatePlacement(board, tiling, [a], player, "two");
+            if (evalRes) {
+              moves.push({
+                type: "single",
+                tiles: [a],
+                flipped: evalRes.flipped,
+                rays: evalRes.rays
+              });
+            }
+          }
+        }
+
+        return moves;
+      }
+
+      function applyMove(board, tiling, move, player) {
+        if (!move || !Array.isArray(move.tiles)) return null;
+        const nextBoard = board.slice();
+        for (const id of move.tiles) {
+          nextBoard[id] = player;
+        }
+        for (const fid of move.flipped) {
+          nextBoard[fid] = player;
+        }
+        return nextBoard;
+      }
+
+      function countPieces(board, tiling = null, ruleMode = "two") {
+        let black = 0;
+        let white = 0;
+        const checkPlayable = ruleMode === "one" && tiling && tiling.playableSet;
+        for (let i = 0; i < board.length; i++) {
+          if (checkPlayable && !tiling.playableSet.has(i)) continue;
+          if (board[i] === BLACK) black++;
+          else if (board[i] === WHITE) white++;
+        }
+        return { black, white };
+      }
+
+      return {
+        EMPTY,
+        BLACK,
+        WHITE,
+        createInitialBoard,
+        evaluatePlacement,
+        generateMoves,
+        applyMove,
+        countPieces
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * 4. 畫面層 (Renderer) — 雙曲圓盤、測地線、合法邊中點標示與懸停預覽繪圖
+     * =========================================================================
+     */
+    const CAMERA_MARGIN = 0.3;
+
+    class Renderer {
+      constructor(canvas, tiling) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.cameraAngle = 0;
+        this.maxCameraRadius = 0.95;
+        this.setTiling(tiling);
+
+        this.diskRadiusPx = 300;
+        this.centerX = 400;
+        this.centerY = 300;
+      }
+
+      // 將相機中心夾限在允許的雙曲半徑圓盤內
+      clampCameraCenter(center) {
+        const mag = Math.hypot(center.re, center.im);
+        if (mag > this.maxCameraRadius && mag > 0) {
+          const scale = this.maxCameraRadius / mag;
+          return { re: center.re * scale, im: center.im * scale };
+        }
+        return { re: center.re, im: center.im };
+      }
+
+      setTiling(tiling) {
+        this.tiling = tiling;
+        this.v0Disk = HyperbolicGeometry.toPoincare(tiling.v0);
+        this.maxCameraRadius = Math.tanh((tiling.boardMaxDist + CAMERA_MARGIN) / 2);
+        this.cameraCenter = this.clampCameraCenter({ re: this.v0Disk.re, im: this.v0Disk.im });
+        this.cameraAngle = 0;
+      }
+
+      resetCamera() {
+        this.cameraCenter = this.clampCameraCenter({ re: this.v0Disk.re, im: this.v0Disk.im });
+        this.cameraAngle = 0;
+      }
+
+      focusOnTile(tileId) {
+        const tile = this.tiling.tiles[tileId];
+        if (!tile) return;
+        this.cameraCenter = this.clampCameraCenter(HyperbolicGeometry.toPoincare(tile.center));
+        this.cameraAngle = 0;
+      }
+
+      // 雙曲面兩點 a、b 的雙曲中點（兩向量的類時正規化平均）
+      hyperbolicMidpoint(hA, hB) {
+        return HyperbolicGeometry.normalizeTimelike([
+          hA[0] + hB[0],
+          hA[1] + hB[1],
+          hA[2] + hB[2]
+        ]);
+      }
+
+      // 將合法手清單轉換為畫布幾何資料（每條合法邊的雙曲中點與端點、每個合法單子格中心）
+      buildLegalOverlays(legalMoves) {
+        const pairOverlays = [];
+        const singleOverlays = [];
+
+        for (let idx = 0; idx < legalMoves.length; idx++) {
+          const move = legalMoves[idx];
+          if (move.type === "pair") {
+            const [aId, bId] = move.tiles;
+            const tileA = this.tiling.tiles[aId];
+            let edgeIdx = -1;
+            for (let e = 0; e < 4; e++) {
+              const nb = tileA.edgeNeighbors[e];
+              if (nb && nb.tileId === bId) {
+                edgeIdx = e;
+                break;
+              }
+            }
+            if (edgeIdx !== -1) {
+              const v1 = tileA.verts[edgeIdx];
+              const v2 = tileA.verts[(edgeIdx + 1) % 4];
+              const midH = this.hyperbolicMidpoint(v1, v2);
+              pairOverlays.push({
+                moveIndex: idx,
+                move,
+                v1,
+                v2,
+                midH
+              });
+            }
+          } else if (move.type === "single") {
+            const aId = move.tiles[0];
+            const tileA = this.tiling.tiles[aId];
+            singleOverlays.push({
+              moveIndex: idx,
+              move,
+              centerH: tileA.center
+            });
+          }
+        }
+
+        return { pairOverlays, singleOverlays };
+      }
+
+      resize() {
+        const parent = this.canvas.parentElement;
+        if (!parent) return;
+        const rect = parent.getBoundingClientRect();
+        // 若父容器寬或高尚未完成排版（為 0），保留上一次有效畫布尺寸並直接結束
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.dpr = dpr;
+        this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        this.centerX = rect.width / 2;
+        this.centerY = rect.height / 2;
+        this.diskRadiusPx = Math.max(80, Math.min(rect.width, rect.height) * 0.46);
+      }
+
+      projectPoint(hPoint) {
+        const z = HyperbolicGeometry.toPoincare(hPoint);
+        const viewZ = HyperbolicGeometry.mobiusRotateShift(
+          z,
+          this.cameraCenter,
+          this.cameraAngle,
+          true
+        );
+        return {
+          disk: viewZ,
+          px: this.centerX + viewZ.re * this.diskRadiusPx,
+          py: this.centerY - viewZ.im * this.diskRadiusPx
+        };
+      }
+
+      screenToWorldDisk(px, py) {
+        const vx = (px - this.centerX) / this.diskRadiusPx;
+        const vy = -(py - this.centerY) / this.diskRadiusPx;
+        const mag2 = vx * vx + vy * vy;
+        const viewPt = mag2 >= 0.96
+          ? { re: (vx / Math.sqrt(mag2)) * 0.98, im: (vy / Math.sqrt(mag2)) * 0.98 }
+          : { re: vx, im: vy };
+        return HyperbolicGeometry.mobiusRotateShift(
+          viewPt,
+          this.cameraCenter,
+          this.cameraAngle,
+          false
+        );
+      }
+
+      traceGeodesicOnCanvas(ctx, diskA, diskB, moveToFirst = true) {
+        const arc = HyperbolicGeometry.geodesicArc(diskA, diskB);
+        if (arc.isLine) {
+          const x1 = this.centerX + diskA.re * this.diskRadiusPx;
+          const y1 = this.centerY - diskA.im * this.diskRadiusPx;
+          const x2 = this.centerX + diskB.re * this.diskRadiusPx;
+          const y2 = this.centerY - diskB.im * this.diskRadiusPx;
+          if (moveToFirst) ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+        } else {
+          const cx = this.centerX + arc.cx * this.diskRadiusPx;
+          const cy = this.centerY - arc.cy * this.diskRadiusPx;
+          const r = arc.radius * this.diskRadiusPx;
+          const startAngle = -arc.a1;
+          const endAngle = -arc.a2;
+          const ccw = !arc.anticlockwise;
+          if (moveToFirst) {
+            const x1 = this.centerX + diskA.re * this.diskRadiusPx;
+            const y1 = this.centerY - diskA.im * this.diskRadiusPx;
+            ctx.moveTo(x1, y1);
+          }
+          ctx.arc(cx, cy, r, startAngle, endAngle, ccw);
+        }
+      }
+
+      drawStone(ctx, centerH, piece, alpha = 1.0) {
+        const projC = this.projectPoint(centerH);
+        const r2 = projC.disk.re * projC.disk.re + projC.disk.im * projC.disk.im;
+        if (r2 > 0.985) return null;
+
+        const stoneHyperRadius = 0.34;
+        const euc = HyperbolicGeometry.hyperbolicCircleToEuclidean(projC.disk, stoneHyperRadius);
+        const cx = this.centerX + euc.cx * this.diskRadiusPx;
+        const cy = this.centerY - euc.cy * this.diskRadiusPx;
+        const r = Math.max(2, euc.r * this.diskRadiusPx);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+
+        if (piece === OthelloRules.BLACK) {
+          const grad = ctx.createRadialGradient(
+            cx - r * 0.3, cy - r * 0.3, r * 0.1,
+            cx, cy, r
+          );
+          grad.addColorStop(0, "#4b5563");
+          grad.addColorStop(0.65, "#11161d");
+          grad.addColorStop(1, "#050709");
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+          ctx.stroke();
+        } else {
+          const grad = ctx.createRadialGradient(
+            cx - r * 0.3, cy - r * 0.3, r * 0.1,
+            cx, cy, r
+          );
+          grad.addColorStop(0, "#ffffff");
+          grad.addColorStop(0.75, "#e2e8f0");
+          grad.addColorStop(1, "#94a3b8");
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.4)";
+          ctx.stroke();
+        }
+        ctx.restore();
+        return { cx, cy, r };
+      }
+
+      render(state, uiState) {
+        const ctx = this.ctx;
+        const dpr = this.dpr || Math.min(window.devicePixelRatio || 1, 2);
+        const w = this.canvas.width / dpr;
+        const h = this.canvas.height / dpr;
+        ctx.clearRect(0, 0, w, h);
+
+        // 1. 圓盤底色與外框
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.centerX, this.centerY, this.diskRadiusPx, 0, Math.PI * 2);
+        const bgGrad = ctx.createRadialGradient(
+          this.centerX, this.centerY, this.diskRadiusPx * 0.05,
+          this.centerX, this.centerY, this.diskRadiusPx
+        );
+        bgGrad.addColorStop(0, "#151c26");
+        bgGrad.addColorStop(1, "#0b0f15");
+        ctx.fillStyle = bgGrad;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#333d4b";
+        ctx.stroke();
+
+        // 裁切至 Poincaré 圓盤內部
+        ctx.clip();
+
+        const activePreviewOverlay = uiState.hoveredOverlay || uiState.recommendedOverlay;
+        const highlightSet = new Set(uiState.highlightTiles || []);
+        const hoveredMove = activePreviewOverlay ? activePreviewOverlay.move : null;
+        const previewTileSet = new Set(hoveredMove ? hoveredMove.tiles : []);
+        const previewFlipSet = new Set(hoveredMove ? hoveredMove.flipped : []);
+
+        // 2. 繪製全部可玩棋盤格（二著色深淺交替；一子模式下非可玩格不畫出）
+        for (const tile of this.tiling.tiles) {
+          if (!tile.isPlayable) continue;
+          const projVerts = tile.verts.map(v => this.projectPoint(v).disk);
+
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const d1 = projVerts[i];
+            const d2 = projVerts[(i + 1) % 4];
+            this.traceGeodesicOnCanvas(ctx, d1, d2, i === 0);
+          }
+          ctx.closePath();
+
+          ctx.fillStyle = tile.parity === 0 ? "#1f3430" : "#182926";
+          ctx.fill();
+          ctx.lineWidth = 1.15;
+          ctx.strokeStyle = "rgba(130, 175, 165, 0.35)";
+          ctx.stroke();
+
+          // 高亮最後一手落子或棋譜選中格
+          if (highlightSet.has(tile.id)) {
+            ctx.fillStyle = "rgba(212, 175, 55, 0.22)";
+            ctx.fill();
+            ctx.lineWidth = 2.0;
+            ctx.strokeStyle = "rgba(212, 175, 55, 0.85)";
+            ctx.stroke();
+          }
+
+          // 懸停預覽落子格底色提亮
+          if (previewTileSet.has(tile.id)) {
+            ctx.fillStyle = "rgba(255, 224, 102, 0.24)";
+            ctx.fill();
+          }
+        }
+
+        // 3. 繪製最近一手進攻測地線（未懸停時顯示，幫助回顧上一步）
+        if (!hoveredMove && uiState.lastMoveRays && uiState.lastMoveRays.length > 0) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(245, 215, 127, 0.45)";
+          ctx.lineWidth = 1.6;
+          for (const ray of uiState.lastMoveRays) {
+            for (let i = 0; i < ray.path.length - 1; i++) {
+              const idA = ray.path[i];
+              const idB = ray.path[i + 1];
+              if (idA === null || idB === null) continue;
+              const dA = this.projectPoint(this.tiling.tiles[idA].center).disk;
+              const dB = this.projectPoint(this.tiling.tiles[idB].center).disk;
+              ctx.beginPath();
+              this.traceGeodesicOnCanvas(ctx, dA, dB, true);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // 4. 繪製既有棋子（以雙曲圓公式投影；非可玩格不畫出）
+        const lastFlippedSet = new Set(uiState.lastFlippedTiles || []);
+
+        for (const tile of this.tiling.tiles) {
+          if (!tile.isPlayable) continue;
+          const piece = state.board[tile.id];
+          if (piece === OthelloRules.EMPTY) continue;
+
+          const geom = this.drawStone(ctx, tile.center, piece, 1.0);
+          if (!geom) continue;
+
+          // 懸停預覽將被翻轉的棋子：顯示醒目金色雙環預覽
+          if (previewFlipSet.has(tile.id)) {
+            ctx.beginPath();
+            ctx.arc(geom.cx, geom.cy, geom.r + 3.0, 0, Math.PI * 2);
+            ctx.lineWidth = 2.6;
+            ctx.strokeStyle = "#ffd700";
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(geom.cx, geom.cy, geom.r * 0.55, 0, Math.PI * 2);
+            ctx.fillStyle = uiState.currentPlayer === OthelloRules.BLACK
+              ? "rgba(15, 23, 42, 0.65)"
+              : "rgba(255, 255, 255, 0.72)";
+            ctx.fill();
+          } else if (lastFlippedSet.has(tile.id)) {
+            // 標示剛被翻轉的棋子外圈細金環
+            ctx.beginPath();
+            ctx.arc(geom.cx, geom.cy, geom.r + 2.0, 0, Math.PI * 2);
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = "rgba(255, 215, 0, 0.78)";
+            ctx.stroke();
+          }
+        }
+
+        // 5. 繪製合法邊中點圓點與單子格中心空心環標記（預設開啟，且僅於非演示且輪到人類時顯示）
+        const canInteract = uiState.canHumanAct && !uiState.gameOver;
+        if (uiState.showLegalHints && canInteract && uiState.overlays) {
+          // 5a. 成對落子的合法邊：在邊的雙曲中點畫小圓點，大小隨共形因子 (1 - |z|^2) 縮放
+          for (const ov of uiState.overlays.pairOverlays) {
+            const projMid = this.projectPoint(ov.midH);
+            const r2 = projMid.disk.re * projMid.disk.re + projMid.disk.im * projMid.disk.im;
+            if (r2 > 0.985) continue;
+
+            const isHovered = activePreviewOverlay === ov;
+            const conformalScale = Math.max(0.22, 1 - r2);
+            const baseR = Math.max(2.6, Math.min(6.8, this.diskRadiusPx * 0.022 * conformalScale));
+            const dotR = isHovered ? baseR * 1.45 : baseR;
+
+            ctx.beginPath();
+            ctx.arc(projMid.px, projMid.py, dotR, 0, Math.PI * 2);
+            ctx.fillStyle = isHovered ? "#ffd700" : "rgba(245, 215, 127, 0.9)";
+            ctx.fill();
+            ctx.lineWidth = isHovered ? 2.0 : 1.2;
+            ctx.strokeStyle = "#0d1117";
+            ctx.stroke();
+          }
+
+          // 5b. 單子合法落點（兩子模式孤立格 / 一子模式所有合法格）：在該格中心畫空心環
+          for (const ov of uiState.overlays.singleOverlays) {
+            const projC = this.projectPoint(ov.centerH);
+            const r2 = projC.disk.re * projC.disk.re + projC.disk.im * projC.disk.im;
+            if (r2 > 0.985) continue;
+
+            const isHovered = activePreviewOverlay === ov;
+            const conformalScale = Math.max(0.25, 1 - r2);
+            const ringR = Math.max(4.5, Math.min(11.0, this.diskRadiusPx * 0.036 * conformalScale));
+
+            ctx.beginPath();
+            ctx.arc(projC.px, projC.py, isHovered ? ringR * 1.25 : ringR, 0, Math.PI * 2);
+            ctx.lineWidth = isHovered ? 2.8 : 2.1;
+            ctx.strokeStyle = isHovered ? "#ffd700" : "#58a6ff";
+            ctx.stroke();
+          }
+        }
+
+        // 6. 懸停或觸控按壓於合法邊／單子格（或 AI 推薦一步）時的即時預覽：
+        // 整條邊高亮 + 低不透明度幽靈預覽新子（與既有棋子區隔） + 金色測地線進攻射線
+        if (canInteract && activePreviewOverlay) {
+          const ov = activePreviewOverlay;
+          const move = ov.move;
+
+          // 若為合法邊，整條測地線邊高亮
+          if (move.type === "pair" && ov.v1 && ov.v2) {
+            const d1 = this.projectPoint(ov.v1).disk;
+            const d2 = this.projectPoint(ov.v2).disk;
+            ctx.save();
+            ctx.beginPath();
+            this.traceGeodesicOnCanvas(ctx, d1, d2, true);
+            ctx.lineWidth = 4.2;
+            ctx.strokeStyle = "#ffd700";
+            ctx.shadowColor = "rgba(255, 215, 0, 0.85)";
+            ctx.shadowBlur = 10;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // 金色測地線畫出新子各自的進攻射線
+          if (move.rays && move.rays.length > 0) {
+            ctx.save();
+            ctx.strokeStyle = "#ffd700";
+            ctx.lineWidth = 2.6;
+            ctx.shadowColor = "rgba(255, 215, 0, 0.75)";
+            ctx.shadowBlur = 6;
+            for (const ray of move.rays) {
+              for (let i = 0; i < ray.path.length - 1; i++) {
+                const idA = ray.path[i];
+                const idB = ray.path[i + 1];
+                if (idA === null || idB === null) continue;
+                const dA = this.projectPoint(this.tiling.tiles[idA].center).disk;
+                const dB = this.projectPoint(this.tiling.tiles[idB].center).disk;
+                ctx.beginPath();
+                this.traceGeodesicOnCanvas(ctx, dA, dB, true);
+                ctx.stroke();
+              }
+            }
+            ctx.restore();
+          }
+
+          // 預覽落下的新子（調低不透明度為 0.38 並搭配金色虛線外框，與盤面既有實心棋子明顯區隔）
+          for (const tId of move.tiles) {
+            const tile = this.tiling.tiles[tId];
+            const geom = this.drawStone(ctx, tile.center, uiState.currentPlayer, 0.38);
+            if (geom) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(geom.cx, geom.cy, geom.r + 1.5, 0, Math.PI * 2);
+              ctx.setLineDash([4, 3]);
+              ctx.lineWidth = 2.0;
+              ctx.strokeStyle = "#ffd700";
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+
+        // 7. 繪製格子編號（非可玩格不畫出）
+        if (uiState.showTileIds) {
+          ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+
+          for (const tile of this.tiling.tiles) {
+            if (!tile.isPlayable) continue;
+            const projC = this.projectPoint(tile.center);
+            const r2 = projC.disk.re * projC.disk.re + projC.disk.im * projC.disk.im;
+            if (r2 > 0.88) continue;
+
+            const piece = state.board[tile.id];
+            if (piece === OthelloRules.BLACK) {
+              ctx.fillStyle = "#e6edf3";
+            } else if (piece === OthelloRules.WHITE) {
+              ctx.fillStyle = "#0d1117";
+            } else {
+              ctx.fillStyle = "rgba(230, 237, 243, 0.82)";
+            }
+            ctx.fillText(String(tile.id), projC.px, projC.py);
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. 介面與控制層 (AppController)
+     * 僅呼叫 OthelloRules.generateMoves 與 OthelloRules.applyMove
+     * =========================================================================
+     */
+    (() => {
+      // 各棋盤大小的貼目建議資料表
+      const KOMI_HINTS = {
+        60: "約 +6（僅供參考）",
+        96: "約 +4（僅供參考）",
+        132: "約 +4（僅供參考）",
+        180: "約 +2（僅供參考）"
+      };
+
+      // 透過 Blob 建立獨立背景執行緒，所有 AI 搜尋運算皆不佔用主執行緒
+      class AIWorkerClient {
+        constructor(aiModuleCode) {
+          const workerHarness = `
+            let aiInstance = null;
+            const LEVEL_OPTS = {
+              beginner: { playouts: 15 },
+              normal: { playouts: 100 },
+              hard: { playouts: 400 },
+              master: { playouts: 1600, timeMs: 2500 }
+            };
+            self.onmessage = function (e) {
+              const msg = e.data;
+              if (!msg || !msg.type) return;
+              if (msg.type === "init") {
+                aiInstance = self.TwoStoneAI.create({
+                  rayTable: msg.rayTable,
+                  edgeNeighbors: msg.edgeNeighbors || []
+                }, msg.mode || "pair");
+              } else if (msg.type === "move") {
+                if (!aiInstance) {
+                  self.postMessage({ id: msg.id, move: null });
+                  return;
+                }
+                const opts = Object.assign({}, LEVEL_OPTS[msg.level] || LEVEL_OPTS.normal, {
+                  komi: Number(msg.komi) || 0
+                });
+                const move = aiInstance.chooseMove(msg.board, msg.player, opts);
+                self.postMessage({ id: msg.id, move: move || null });
+              }
+            };
+          `;
+          const blob = new Blob([aiModuleCode + "\n" + workerHarness], {
+            type: "application/javascript"
+          });
+          this.workerUrl = URL.createObjectURL(blob);
+          this.worker = null;
+          this.currentTiling = null;
+          this.currentMode = "pair";
+          this.latestRequestId = 0;
+          this.pendingCallback = null;
+        }
+
+        spawnWorker() {
+          if (this.worker) {
+            this.worker.terminate();
+            this.worker = null;
+          }
+          this.worker = new Worker(this.workerUrl);
+          this.worker.onmessage = (e) => {
+            const data = e.data;
+            if (!data || data.id !== this.latestRequestId) {
+              // 過期回覆：直接丟棄，不執行也不更新畫面
+              return;
+            }
+            const cb = this.pendingCallback;
+            this.pendingCallback = null;
+            if (cb) cb(data.move);
+          };
+          if (this.currentTiling) {
+            const isSingle = this.currentMode === "single";
+            const activeRayTable = isSingle && this.currentTiling.oneStoneRayTable
+              ? this.currentTiling.oneStoneRayTable
+              : this.currentTiling.rayTable;
+            const edgeNeighbors = isSingle
+              ? []
+              : this.currentTiling.tiles.map(t =>
+                  t.edgeNeighbors.filter(x => x).map(x => x.tileId)
+                );
+            this.worker.postMessage({
+              type: "init",
+              mode: this.currentMode,
+              rayTable: activeRayTable,
+              edgeNeighbors
+            });
+          }
+        }
+
+        initBoard(tilingObj, aiMode = "pair") {
+          this.currentTiling = tilingObj;
+          this.currentMode = aiMode;
+          this.invalidatePending();
+        }
+
+        // 作廢任何進行中的請求並終止重建背景執行緒
+        invalidatePending() {
+          this.latestRequestId++;
+          this.pendingCallback = null;
+          this.spawnWorker();
+        }
+
+        requestMove({ board, player, level, komi }, onResult) {
+          if (!this.worker) this.spawnWorker();
+          const reqId = ++this.latestRequestId;
+          this.pendingCallback = onResult;
+          this.worker.postMessage({
+            type: "move",
+            id: reqId,
+            board: Array.from(board),
+            player,
+            level,
+            komi
+          });
+          return reqId;
+        }
+      }
+
+      const aiModuleSource = document.getElementById("ai-module-src").textContent;
+      const aiWorkerClient = new AIWorkerClient(aiModuleSource);
+
+      let currentBoardSize = 96;
+      let tiling = Tiling46.build(currentBoardSize);
+      aiWorkerClient.initBoard(tiling, "pair");
+
+      // 兩份核心狀態：board (棋盤陣列) 與 history (含停手的完整棋譜陣列)
+      let state = {
+        board: OthelloRules.createInitialBoard(tiling),
+        history: [] // 每手記錄：{ type: 'pair' | 'single' | 'pass', tiles: number[], flipped: number[], player: number, rays?: Array }
+      };
+
+      const uiState = {
+        ruleMode: "two", // 'two' (兩子模式，預設) | 'one' (一子模式)
+        currentPlayer: OthelloRules.BLACK,
+        gameMode: "pvp", // 'pvp' | 'ai-white' | 'ai-black'
+        aiLevel: "normal", // 'beginner' | 'normal' | 'hard' | 'master'
+        komi: 0,
+        legalMoves: [],
+        overlays: { pairOverlays: [], singleOverlays: [] },
+        hoveredOverlay: null,
+        recommendedOverlay: null,
+        gameOver: false,
+        showEndgameDialog: false,
+        showLegalHints: true,
+        showTileIds: false,
+        highlightTiles: [],
+        lastFlippedTiles: [],
+        lastMoveRays: [],
+        selectedHistoryIndex: -1,
+        historyAutoScrollPaused: false,
+        demoTimer: null,
+        demoSessionId: 0,
+        aiTimer: null,
+        isDemoRunning: false,
+        isAIThinking: false,
+        aiThinkPurpose: null, // 'move' | 'hint' | 'demo' | null
+        get aiSide() {
+          if (this.gameMode === "pvp") return null;
+          if (this.gameMode === "ai-black") return OthelloRules.BLACK;
+          return OthelloRules.WHITE;
+        },
+        get canHumanAct() {
+          if (this.isDemoRunning || this.gameOver || this.isAIThinking) return false;
+          if (this.gameMode === "pvp") return true;
+          return this.currentPlayer !== this.aiSide;
+        }
+      };
+
+      const canvas = document.getElementById("gameCanvas");
+      const renderer = new Renderer(canvas, tiling);
+
+      // DOM 參照
+      const headerTitle = document.getElementById("headerTitle");
+      const headerBadge = document.getElementById("headerBadge");
+      const headerTip = document.getElementById("headerTip");
+      const turnIndicator = document.getElementById("turnIndicator");
+      const turnDot = document.getElementById("turnDot");
+      const turnText = document.getElementById("turnText");
+      const validCountLabel = document.getElementById("validCountLabel");
+      const scoreBoxBlack = document.getElementById("scoreBoxBlack");
+      const scoreBoxWhite = document.getElementById("scoreBoxWhite");
+      const scoreBlackEl = document.getElementById("scoreBlack");
+      const scoreWhiteEl = document.getElementById("scoreWhite");
+      const ruleModeSelect = document.getElementById("ruleModeSelect");
+      const modeSelect = document.getElementById("modeSelect");
+      const aiLevelSelect = document.getElementById("aiLevelSelect");
+      const sizeSelect = document.getElementById("sizeSelect");
+      const komiSelect = document.getElementById("komiSelect");
+      const komiHintText = document.getElementById("komiHintText");
+      const komiHelpIcon = document.getElementById("komiHelpIcon");
+      const oneStoneNoticeBar = document.getElementById("oneStoneNoticeBar");
+      const btnNoticeSwitchTwo = document.getElementById("btnNoticeSwitchTwo");
+      const endgameDialogWrap = document.getElementById("endgameDialogWrap");
+      const endgameTitle = document.getElementById("endgameTitle");
+      const endgameScore = document.getElementById("endgameScore");
+      const endgameDiff = document.getElementById("endgameDiff");
+      const endgameMeta = document.getElementById("endgameMeta");
+      const btnEndgameRestart = document.getElementById("btnEndgameRestart");
+      const btnEndgameInspect = document.getElementById("btnEndgameInspect");
+      const btnEndgameSwitchTwo = document.getElementById("btnEndgameSwitchTwo");
+      const btnAIHint = document.getElementById("btnAIHint");
+      const btnToggleHints = document.getElementById("btnToggleHints");
+      const btnToggleIds = document.getElementById("btnToggleIds");
+      const btnUndo = document.getElementById("btnUndo");
+      const btnRestart = document.getElementById("btnRestart");
+      const btnDemo = document.getElementById("btnDemo");
+      const btnDemoLabel = document.getElementById("btnDemoLabel");
+      const btnOpenKomiLab = document.getElementById("btnOpenKomiLab");
+      const btnResetView = document.getElementById("btnResetView");
+      const historyScrollWrap = document.getElementById("historyScrollWrap");
+      const historyList = document.getElementById("historyList");
+      const moveTotalLabel = document.getElementById("moveTotalLabel");
+      const toastBanner = document.getElementById("toastBanner");
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        toastBanner.textContent = msg;
+        toastBanner.classList.add("show");
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toastBanner.classList.remove("show");
+        }, 2600);
+      }
+
+      function closeEndgameDialog() {
+        uiState.showEndgameDialog = false;
+        endgameDialogWrap.classList.remove("open");
+      }
+
+      function openEndgameDialog(counts) {
+        const isOneStone = uiState.ruleMode === "one";
+        const whiteWithKomi = counts.white + uiState.komi;
+        const diff = Math.abs(counts.black - whiteWithKomi);
+        const diffText = Number.isInteger(diff) ? String(diff) : diff.toFixed(1);
+
+        if (counts.black > whiteWithKomi) {
+          endgameTitle.textContent = "黑方獲勝";
+          endgameTitle.className = "endgame-title black-win";
+          endgameDiff.textContent = `黑方勝出 ${diffText} 分`;
+        } else if (whiteWithKomi > counts.black) {
+          endgameTitle.textContent = "白方獲勝";
+          endgameTitle.className = "endgame-title white-win";
+          endgameDiff.textContent = `白方勝出 ${diffText} 分`;
+        } else {
+          endgameTitle.textContent = "平手";
+          endgameTitle.className = "endgame-title draw-game";
+          endgameDiff.textContent = "雙方同分";
+        }
+
+        const whiteScoreText = uiState.komi > 0
+          ? `白 ${counts.white}（含貼目 +${uiState.komi}）`
+          : `白 ${counts.white}`;
+        endgameScore.textContent = `黑 ${counts.black} : ${whiteScoreText}`;
+
+        const ruleLabel = isOneStone ? "一子模式" : "兩子模式";
+        const komiLabel = uiState.komi > 0 ? `貼目 +${uiState.komi}` : "貼目 0";
+        endgameMeta.textContent = `${ruleLabel} · ${tiling.playableCount} 格 · ${komiLabel}`;
+
+        btnEndgameSwitchTwo.style.display = isOneStone ? "inline-flex" : "none";
+        uiState.showEndgameDialog = true;
+        endgameDialogWrap.classList.add("open");
+      }
+
+      function updateKomiHintText() {
+        if (uiState.ruleMode === "one") {
+          komiHintText.textContent = "一子模式黑棋優勢過大，貼目無法平衡";
+          if (komiHelpIcon) komiHelpIcon.style.display = "none";
+          return;
+        }
+        if (komiHelpIcon) komiHelpIcon.style.display = "inline-flex";
+        const hintVal = Object.prototype.hasOwnProperty.call(KOMI_HINTS, currentBoardSize)
+          ? KOMI_HINTS[currentBoardSize]
+          : null;
+        if (hintVal) {
+          komiHintText.textContent = `${currentBoardSize} 格建議${hintVal}`;
+        } else {
+          komiHintText.textContent = `${currentBoardSize} 格尚未測定`;
+        }
+      }
+
+      function cancelAllAIAndTimers() {
+        if (uiState.demoTimer) {
+          clearTimeout(uiState.demoTimer);
+          uiState.demoTimer = null;
+        }
+        if (uiState.aiTimer) {
+          clearTimeout(uiState.aiTimer);
+          uiState.aiTimer = null;
+        }
+        uiState.demoSessionId++;
+        uiState.isDemoRunning = false;
+        btnDemoLabel.textContent = "自動演示";
+        btnDemo.classList.remove("toggle-active");
+
+        if (uiState.isAIThinking) {
+          uiState.isAIThinking = false;
+          uiState.aiThinkPurpose = null;
+        }
+        aiWorkerClient.invalidatePending();
+      }
+
+      // 依目前規則模式同步控制項可用狀態與選單選項
+      function syncRuleModeControls() {
+        const isOneStone = uiState.ruleMode === "one";
+
+        ruleModeSelect.value = uiState.ruleMode;
+        headerBadge.textContent = `{4,6} 正方形鑲嵌 · ${tiling.playableCount} 格`;
+        oneStoneNoticeBar.style.display = isOneStone ? "flex" : "none";
+        updateKomiHintText();
+
+        if (isOneStone) {
+          headerTitle.textContent = "雙曲平面一子黑白棋";
+          headerTip.textContent = "點擊合法格子落一子 · 拖曳畫布平移雙曲視角";
+
+          // 鎖定棋盤大小選單並顯示為「36 格（固定）」
+          sizeSelect.innerHTML = `<option value="36" selected>棋盤：36 格（固定）</option>`;
+          sizeSelect.disabled = true;
+        } else {
+          headerTitle.textContent = "雙曲平面雙子黑白棋";
+          headerTip.textContent = "點擊兩格之間的邊標示同時落兩子 · 拖曳畫布平移雙曲視角";
+
+          // 恢復兩子模式棋盤大小選項（60 / 96 / 132 / 180，預設 96）
+          sizeSelect.innerHTML = `
+            <option value="60">棋盤：60 格</option>
+            <option value="96">棋盤：96 格（預設）</option>
+            <option value="132">棋盤：132 格</option>
+            <option value="180">棋盤：180 格</option>
+          `;
+          sizeSelect.value = String(currentBoardSize);
+          sizeSelect.disabled = false;
+        }
+      }
+
+      // 僅信任回傳的 tiles，於目前合法步清單中找出對應 Move
+      function matchAIMoveToLegalMove(aiMove, legalMoves) {
+        if (!aiMove || !Array.isArray(aiMove.tiles) || aiMove.tiles.length === 0) {
+          return null;
+        }
+        const targetSorted = aiMove.tiles.slice().sort((a, b) => a - b);
+        for (const m of legalMoves) {
+          if (m.tiles.length !== targetSorted.length) continue;
+          const mSorted = m.tiles.slice().sort((a, b) => a - b);
+          let same = true;
+          for (let i = 0; i < targetSorted.length; i++) {
+            if (targetSorted[i] !== mSorted[i]) {
+              same = false;
+              break;
+            }
+          }
+          if (same) return m;
+        }
+        return null;
+      }
+
+      function findOverlayForMove(move) {
+        if (!move || !uiState.overlays) return null;
+        for (const ov of uiState.overlays.pairOverlays) {
+          if (ov.move === move) return ov;
+        }
+        for (const ov of uiState.overlays.singleOverlays) {
+          if (ov.move === move) return ov;
+        }
+        return null;
+      }
+
+      // 同步合法步與畫布標示幾何
+      function syncLegalMovesAndOverlays() {
+        uiState.legalMoves = uiState.gameOver
+          ? []
+          : OthelloRules.generateMoves(state.board, tiling, uiState.currentPlayer, uiState.ruleMode);
+        uiState.overlays = renderer.buildLegalOverlays(uiState.legalMoves);
+        uiState.hoveredOverlay = null;
+        uiState.recommendedOverlay = null;
+        canvas.classList.remove("can-click");
+      }
+
+      let renderPending = false;
+      function requestRender() {
+        if (renderPending) return;
+        renderPending = true;
+        requestAnimationFrame(() => {
+          renderPending = false;
+          renderer.render(state, uiState);
+        });
+      }
+
+      function resetGame() {
+        closeEndgameDialog();
+        cancelAllAIAndTimers();
+        state.board = OthelloRules.createInitialBoard(tiling);
+        state.history = [];
+        uiState.currentPlayer = OthelloRules.BLACK;
+        uiState.gameOver = false;
+        uiState.highlightTiles = [];
+        uiState.lastFlippedTiles = [];
+        uiState.lastMoveRays = [];
+        uiState.selectedHistoryIndex = -1;
+        uiState.historyAutoScrollPaused = false;
+        syncLegalMovesAndOverlays();
+        updateUI();
+        requestRender();
+        scheduleAIIfNeeded();
+      }
+
+      function rebuildBoardForSize(newSize) {
+        closeEndgameDialog();
+        cancelAllAIAndTimers();
+        if (uiState.ruleMode === "one") {
+          tiling = Tiling46.buildOneStoneTiling();
+          aiWorkerClient.initBoard(tiling, "single");
+        } else {
+          currentBoardSize = newSize;
+          tiling = Tiling46.build(currentBoardSize);
+          aiWorkerClient.initBoard(tiling, "pair");
+        }
+        renderer.setTiling(tiling);
+        syncRuleModeControls();
+        resetGame();
+      }
+
+      function switchRuleMode(nextRuleMode) {
+        closeEndgameDialog();
+        cancelAllAIAndTimers();
+        uiState.ruleMode = nextRuleMode;
+        if (nextRuleMode === "one") {
+          tiling = Tiling46.buildOneStoneTiling();
+          aiWorkerClient.initBoard(tiling, "single");
+        } else {
+          currentBoardSize = 96;
+          tiling = Tiling46.build(currentBoardSize);
+          aiWorkerClient.initBoard(tiling, "pair");
+        }
+        renderer.setTiling(tiling);
+        syncRuleModeControls();
+        resetGame();
+      }
+
+      // 執行一手 Move 並推進回合（含停手棋譜記錄與終局判定）
+      function commitMove(move) {
+        const nextBoard = OthelloRules.applyMove(state.board, tiling, move, uiState.currentPlayer);
+        if (!nextBoard) return false;
+
+        state.board = nextBoard;
+        state.history.push({
+          type: move.type, // 'pair' | 'single'
+          tiles: move.tiles.slice(),
+          flipped: move.flipped.slice(),
+          player: uiState.currentPlayer,
+          rays: move.rays
+        });
+
+        uiState.highlightTiles = move.tiles.slice();
+        uiState.lastFlippedTiles = move.flipped.slice();
+        uiState.lastMoveRays = move.rays || [];
+        uiState.selectedHistoryIndex = state.history.length - 1;
+        // 新落子時恢復棋譜自動捲動到底部
+        uiState.historyAutoScrollPaused = false;
+
+        advanceTurnAfterMove();
+        updateUI();
+        requestRender();
+        scheduleAIIfNeeded();
+        return true;
+      }
+
+      function advanceTurnAfterMove() {
+        const nextPlayer = uiState.currentPlayer === OthelloRules.BLACK
+          ? OthelloRules.WHITE
+          : OthelloRules.BLACK;
+        const nextMoves = OthelloRules.generateMoves(state.board, tiling, nextPlayer, uiState.ruleMode);
+
+        if (nextMoves.length > 0) {
+          uiState.currentPlayer = nextPlayer;
+          syncLegalMovesAndOverlays();
+          return;
+        }
+
+        // 下一手無合法著法 -> 記錄「停手」為一筆棋譜，並檢查原玩家是否可繼續
+        const sameMoves = OthelloRules.generateMoves(state.board, tiling, uiState.currentPlayer, uiState.ruleMode);
+        if (sameMoves.length > 0) {
+          state.history.push({
+            type: "pass",
+            tiles: [],
+            flipped: [],
+            player: nextPlayer,
+            rays: []
+          });
+          uiState.selectedHistoryIndex = state.history.length - 1;
+          uiState.historyAutoScrollPaused = false;
+          const skippedName = nextPlayer === OthelloRules.BLACK ? "黑方" : "白方";
+          showToast(`${skippedName}無合法落點，自動停手一次`);
+          syncLegalMovesAndOverlays();
+        } else {
+          // 雙方連續都沒有合法手 -> 遊戲立即結束，顯示中央終局結果卡
+          uiState.gameOver = true;
+          syncLegalMovesAndOverlays();
+          cancelAllAIAndTimers();
+          const counts = OthelloRules.countPieces(state.board, tiling, uiState.ruleMode);
+          openEndgameDialog(counts);
+        }
+      }
+
+      // 輪到電腦時自動排程落子
+      function scheduleAIIfNeeded() {
+        if (uiState.gameOver || uiState.isDemoRunning || uiState.isAIThinking) return;
+        if (uiState.gameMode === "pvp") return;
+        if (uiState.currentPlayer !== uiState.aiSide) return;
+
+        if (uiState.aiTimer) clearTimeout(uiState.aiTimer);
+        uiState.aiTimer = setTimeout(() => {
+          uiState.aiTimer = null;
+          triggerAIMove();
+        }, 120);
+      }
+
+      function triggerAIMove() {
+        if (uiState.gameOver || uiState.isDemoRunning || uiState.isAIThinking) return;
+        if (uiState.gameMode === "pvp" || uiState.currentPlayer !== uiState.aiSide) return;
+        const moves = uiState.legalMoves;
+        if (moves.length === 0) return;
+
+        // 對電腦（AI）：派發至背景執行緒計算（支援兩子模式與一子模式）
+        uiState.isAIThinking = true;
+        uiState.aiThinkPurpose = "move";
+        uiState.hoveredOverlay = null;
+        uiState.recommendedOverlay = null;
+        canvas.classList.remove("can-click");
+        updateUI();
+        requestRender();
+
+        aiWorkerClient.requestMove(
+          {
+            board: state.board,
+            player: uiState.currentPlayer,
+            level: uiState.aiLevel,
+            komi: uiState.komi
+          },
+          (rawMove) => {
+            uiState.isAIThinking = false;
+            uiState.aiThinkPurpose = null;
+
+            const currentLegal = uiState.legalMoves;
+            let matched = matchAIMoveToLegalMove(rawMove, currentLegal);
+            if (!matched && currentLegal.length > 0) {
+              matched = currentLegal[Math.floor(Math.random() * currentLegal.length)];
+            }
+
+            if (matched) {
+              commitMove(matched);
+            } else {
+              updateUI();
+              requestRender();
+            }
+          }
+        );
+      }
+
+      // 玩家回合按「AI 推薦一步」：以大師等級計算並顯示預覽，不直接落子
+      function requestAIHint() {
+        if (!uiState.canHumanAct || uiState.legalMoves.length === 0) return;
+
+        uiState.isAIThinking = true;
+        uiState.aiThinkPurpose = "hint";
+        uiState.hoveredOverlay = null;
+        uiState.recommendedOverlay = null;
+        canvas.classList.remove("can-click");
+        updateUI();
+        requestRender();
+
+        aiWorkerClient.requestMove(
+          {
+            board: state.board,
+            player: uiState.currentPlayer,
+            level: "master",
+            komi: uiState.komi
+          },
+          (rawMove) => {
+            uiState.isAIThinking = false;
+            uiState.aiThinkPurpose = null;
+
+            const currentLegal = uiState.legalMoves;
+            let matched = matchAIMoveToLegalMove(rawMove, currentLegal);
+            if (!matched && currentLegal.length > 0) {
+              matched = currentLegal[Math.floor(Math.random() * currentLegal.length)];
+            }
+
+            if (matched) {
+              uiState.recommendedOverlay = findOverlayForMove(matched);
+              const posText = matched.type === "pair"
+                ? `#${matched.tiles[0]} + #${matched.tiles[1]}`
+                : (uiState.ruleMode === "one" ? `#${matched.tiles[0]}` : `#${matched.tiles[0]}（單子）`);
+              showToast(`AI 推薦落子：${posText}（可翻 ${matched.flipped.length} 子）`);
+            }
+            updateUI();
+            requestRender();
+          }
+        );
+      }
+
+      // 自動演示：黑白雙方皆使用現有 MCTS AI（目前選定難度）對弈，兩手之間至少間隔 400 毫秒
+      function runDemoStep(sessionId) {
+        if (!uiState.isDemoRunning || sessionId !== uiState.demoSessionId) return;
+        if (uiState.gameOver) {
+          cancelAllAIAndTimers();
+          updateUI();
+          requestRender();
+          return;
+        }
+
+        const moves = uiState.legalMoves;
+        if (moves.length === 0) {
+          advanceTurnAfterMove();
+          updateUI();
+          requestRender();
+          if (uiState.isDemoRunning && !uiState.gameOver && sessionId === uiState.demoSessionId) {
+            uiState.demoTimer = setTimeout(() => {
+              uiState.demoTimer = null;
+              runDemoStep(sessionId);
+            }, 400);
+          }
+          return;
+        }
+
+        uiState.isAIThinking = true;
+        uiState.aiThinkPurpose = "demo";
+        uiState.hoveredOverlay = null;
+        uiState.recommendedOverlay = null;
+        canvas.classList.remove("can-click");
+        updateUI();
+        requestRender();
+
+        aiWorkerClient.requestMove(
+          {
+            board: state.board,
+            player: uiState.currentPlayer,
+            level: uiState.aiLevel,
+            komi: uiState.komi
+          },
+          (rawMove) => {
+            if (!uiState.isDemoRunning || sessionId !== uiState.demoSessionId) return;
+
+            uiState.isAIThinking = false;
+            uiState.aiThinkPurpose = null;
+
+            const currentLegal = uiState.legalMoves;
+            // 若 AI 回傳不合法走法，改用第一個合法步，確保不卡住
+            let matched = matchAIMoveToLegalMove(rawMove, currentLegal);
+            if (!matched && currentLegal.length > 0) {
+              matched = currentLegal[0];
+            }
+
+            if (matched) {
+              commitMove(matched);
+            } else {
+              advanceTurnAfterMove();
+              updateUI();
+              requestRender();
+            }
+
+            // 兩手之間至少間隔 400 毫秒（自 AI 回傳落子後起算 400ms，讓玩家看清楚）
+            if (uiState.isDemoRunning && !uiState.gameOver && sessionId === uiState.demoSessionId) {
+              uiState.demoTimer = setTimeout(() => {
+                uiState.demoTimer = null;
+                runDemoStep(sessionId);
+              }, 400);
+            }
+          }
+        );
+      }
+
+      function toggleDemo() {
+        if (uiState.isDemoRunning) {
+          cancelAllAIAndTimers();
+          syncLegalMovesAndOverlays();
+          updateUI();
+          requestRender();
+          scheduleAIIfNeeded();
+          return;
+        }
+        if (uiState.gameOver) {
+          resetGame();
+        }
+        cancelAllAIAndTimers();
+        const sessionId = ++uiState.demoSessionId;
+        uiState.isDemoRunning = true;
+        uiState.hoveredOverlay = null;
+        uiState.recommendedOverlay = null;
+        btnDemoLabel.textContent = "暫停演示";
+        btnDemo.classList.add("toggle-active");
+        runDemoStep(sessionId);
+      }
+
+      // 悔棋：依棋譜從開局完整重播（正確處理停手紀錄）
+      function rebuildFromHistory(historySlice) {
+        closeEndgameDialog();
+        let board = OthelloRules.createInitialBoard(tiling);
+        let nextPlayer = OthelloRules.BLACK;
+
+        for (const rec of historySlice) {
+          if (rec.type === "pass") {
+            // 停手不更動棋盤，輪到另一方
+            nextPlayer = rec.player === OthelloRules.BLACK ? OthelloRules.WHITE : OthelloRules.BLACK;
+          } else {
+            board = OthelloRules.applyMove(board, tiling, rec, rec.player);
+            nextPlayer = rec.player === OthelloRules.BLACK ? OthelloRules.WHITE : OthelloRules.BLACK;
+          }
+        }
+
+        state.board = board;
+        state.history = historySlice;
+        uiState.currentPlayer = nextPlayer;
+        uiState.gameOver = false;
+        uiState.selectedHistoryIndex = historySlice.length - 1;
+        uiState.historyAutoScrollPaused = false;
+
+        // 找出最後一筆非停手紀錄作為高亮顯示
+        let lastPlayRec = null;
+        for (let i = historySlice.length - 1; i >= 0; i--) {
+          if (historySlice[i].type !== "pass") {
+            lastPlayRec = historySlice[i];
+            break;
+          }
+        }
+
+        if (lastPlayRec) {
+          uiState.highlightTiles = lastPlayRec.tiles.slice();
+          uiState.lastFlippedTiles = lastPlayRec.flipped.slice();
+          uiState.lastMoveRays = lastPlayRec.rays || [];
+        } else {
+          uiState.highlightTiles = [];
+          uiState.lastFlippedTiles = [];
+          uiState.lastMoveRays = [];
+        }
+
+        syncLegalMovesAndOverlays();
+      }
+
+      function updateUI() {
+        const counts = OthelloRules.countPieces(state.board, tiling, uiState.ruleMode);
+        scoreBlackEl.textContent = counts.black;
+        scoreWhiteEl.textContent = counts.white;
+
+        // 找出上一筆實際落子翻了幾顆
+        let lastFlipCount = 0;
+        for (let i = state.history.length - 1; i >= 0; i--) {
+          if (state.history[i].type !== "pass") {
+            lastFlipCount = state.history[i].flipped.length;
+            break;
+          }
+        }
+
+        if (uiState.gameOver) {
+          turnIndicator.classList.add("gameover-highlight");
+          turnDot.style.display = "none";
+          const whiteWithKomi = counts.white + uiState.komi;
+          if (counts.black > whiteWithKomi) turnText.textContent = "終局 · 黑方獲勝";
+          else if (whiteWithKomi > counts.black) turnText.textContent = "終局 · 白方獲勝";
+          else turnText.textContent = "終局 · 平手";
+          validCountLabel.textContent = `對局結束（上一步翻 ${lastFlipCount} 顆）`;
+          scoreBoxBlack.classList.remove("active");
+          scoreBoxWhite.classList.remove("active");
+        } else {
+          turnIndicator.classList.remove("gameover-highlight");
+          turnDot.style.display = "inline-block";
+          const isBlack = uiState.currentPlayer === OthelloRules.BLACK;
+          turnDot.className = `stone-dot ${isBlack ? "black" : "white"}`;
+          let roleSuffix = "";
+          if (uiState.isDemoRunning) {
+            roleSuffix = uiState.isAIThinking ? "（演示 · AI 思考中…）" : "（演示中）";
+          } else if (uiState.isAIThinking) {
+            roleSuffix = "（AI 思考中…）";
+          } else if (uiState.gameMode !== "pvp" && uiState.currentPlayer === uiState.aiSide) {
+            roleSuffix = "（AI 思考中…）";
+          }
+          turnText.textContent = `${isBlack ? "黑方" : "白方"}回合${roleSuffix}`;
+          validCountLabel.textContent = `合法落點：${uiState.legalMoves.length}（上一步翻 ${lastFlipCount} 顆）`;
+          scoreBoxBlack.classList.toggle("active", isBlack);
+          scoreBoxWhite.classList.toggle("active", !isBlack);
+        }
+
+        const isSmartAI = uiState.gameMode === "ai-white" || uiState.gameMode === "ai-black" || uiState.isDemoRunning;
+        aiLevelSelect.disabled = !isSmartAI;
+        btnAIHint.disabled = !uiState.canHumanAct || uiState.legalMoves.length === 0;
+        btnUndo.disabled = state.history.length === 0 || uiState.isDemoRunning;
+        moveTotalLabel.textContent = `共 ${state.history.length} 手`;
+
+        // 更新棋譜列表（固定欄位：序號 / 顏色 / 走法 / 翻轉）
+        if (state.history.length === 0) {
+          historyList.innerHTML = `<div class="empty-history">尚未落子</div>`;
+        } else {
+          const latestIdx = state.history.length - 1;
+          historyList.innerHTML = "";
+          state.history.forEach((rec, idx) => {
+            const isPass = rec.type === "pass";
+            const isLatest = idx === latestIdx;
+            const isSelected = idx === uiState.selectedHistoryIndex;
+            const item = document.createElement("div");
+            item.className = [
+              "move-item",
+              isLatest ? "latest" : "",
+              isSelected ? "selected" : "",
+              isPass ? "pass-row" : ""
+            ].filter(Boolean).join(" ");
+
+            const isB = rec.player === OthelloRules.BLACK;
+            const posText = isPass
+              ? "停手"
+              : (rec.type === "pair" ? `${rec.tiles[0]}, ${rec.tiles[1]}` : `${rec.tiles[0]}`);
+            const flipText = isPass ? "—" : `翻 ${rec.flipped.length}`;
+
+            item.innerHTML = `
+              <span class="move-num">#${idx + 1}</span>
+              <span class="move-color-cell"><span class="stone-dot ${isB ? "black" : "white"}"></span></span>
+              <span class="move-pos-cell">${posText}</span>
+              <span class="move-detail">${flipText}</span>
+            `;
+
+            item.addEventListener("click", () => {
+              if (uiState.showEndgameDialog) {
+                closeEndgameDialog();
+              }
+              uiState.selectedHistoryIndex = idx;
+              if (rec.type === "pass") {
+                uiState.highlightTiles = [];
+                uiState.lastFlippedTiles = [];
+                uiState.lastMoveRays = [];
+              } else {
+                uiState.highlightTiles = rec.tiles.slice();
+                uiState.lastFlippedTiles = rec.flipped.slice();
+                uiState.lastMoveRays = rec.rays || [];
+                renderer.focusOnTile(rec.tiles[0]);
+              }
+              updateUI();
+              requestRender();
+            });
+            historyList.appendChild(item);
+          });
+
+          if (!uiState.historyAutoScrollPaused && historyScrollWrap) {
+            historyScrollWrap.scrollTop = historyScrollWrap.scrollHeight;
+          }
+        }
+      }
+
+      // 使用者手動往上捲動棋譜時暫停自動捲動；捲回底部時恢復
+      if (historyScrollWrap) {
+        historyScrollWrap.addEventListener("scroll", () => {
+          const distToBottom = historyScrollWrap.scrollHeight - historyScrollWrap.scrollTop - historyScrollWrap.clientHeight;
+          uiState.historyAutoScrollPaused = distToBottom > 12;
+        }, { passive: true });
+      }
+
+      // 依游標位置搜尋最近的合法邊（雙曲距離）或合法單子格中心
+      function findNearestLegalOverlay(px, py) {
+        if (!uiState.canHumanAct || !uiState.overlays) return null;
+        const dx = px - renderer.centerX;
+        const dy = py - renderer.centerY;
+        if (dx * dx + dy * dy > renderer.diskRadiusPx * renderer.diskRadiusPx) {
+          return null;
+        }
+
+        const worldDisk = renderer.screenToWorldDisk(px, py);
+        const worldH = HyperbolicGeometry.fromPoincare(worldDisk);
+
+        let bestOverlay = null;
+        let bestDist = Infinity;
+
+        // 1. 檢查各條合法邊的雙曲中點與端點測地線採樣（雙曲距離容許範圍 0.42）
+        const edgeTolerance = 0.42;
+        for (const ov of uiState.overlays.pairOverlays) {
+          let d = HyperbolicGeometry.dist(worldH, ov.midH);
+          // 沿邊測地線額外取 1/4 與 3/4 雙曲插值點，讓整條邊都容易選中
+          const q1 = renderer.hyperbolicMidpoint(ov.v1, ov.midH);
+          const q3 = renderer.hyperbolicMidpoint(ov.midH, ov.v2);
+          d = Math.min(
+            d,
+            HyperbolicGeometry.dist(worldH, q1),
+            HyperbolicGeometry.dist(worldH, q3)
+          );
+          if (d <= edgeTolerance && d < bestDist) {
+            bestDist = d;
+            bestOverlay = ov;
+          }
+        }
+
+        // 2. 檢查合法單子格中心（一子模式容許範圍較寬以便直接點格，兩子模式孤立格 0.52）
+        const singleTolerance = uiState.ruleMode === "one" ? 0.68 : 0.52;
+        for (const ov of uiState.overlays.singleOverlays) {
+          const d = HyperbolicGeometry.dist(worldH, ov.centerH);
+          if (d <= singleTolerance && d < bestDist) {
+            bestDist = d;
+            bestOverlay = ov;
+          }
+        }
+
+        return bestOverlay;
+      }
+
+      // 畫布拖曳平移雙曲視角 + 懸停預覽 + 點擊落子（拖曳超過 5px 一律不算點擊）
+      let isPointerDown = false;
+      let hasDraggedPastThreshold = false;
+      let activePointerId = null;
+      let pointerDownScreen = null;
+      let lastDragViewDisk = null;
+      let cachedCanvasRect = null;
+      let latestMovePt = null;
+      let dragFramePending = false;
+
+      function getCanvasPoint(e) {
+        const rect = cachedCanvasRect || canvas.getBoundingClientRect();
+        return {
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top
+        };
+      }
+
+      function screenToClampedViewDisk(px, py) {
+        const vx = (px - renderer.centerX) / renderer.diskRadiusPx;
+        const vy = -(py - renderer.centerY) / renderer.diskRadiusPx;
+        const mag2 = vx * vx + vy * vy;
+        if (mag2 >= 0.88) {
+          const scale = Math.sqrt(0.88) / Math.sqrt(mag2);
+          return { re: vx * scale, im: vy * scale };
+        }
+        return { re: vx, im: vy };
+      }
+
+      function applyDragStep(pt) {
+        if (!isPointerDown || !lastDragViewDisk || !pointerDownScreen) return;
+
+        // 檢查是否超過 5px 拖曳門檻
+        if (!hasDraggedPastThreshold) {
+          const moveDist = Math.hypot(pt.x - pointerDownScreen.x, pt.y - pointerDownScreen.y);
+          if (moveDist <= 5) {
+            return;
+          }
+          hasDraggedPastThreshold = true;
+        }
+
+        // 執行沿 prev -> cur 測地線之精確雙曲共軛平移
+        const cur = screenToClampedViewDisk(pt.x, pt.y);
+        const prev = lastDragViewDisk;
+
+        const T = (z, a) => HyperbolicGeometry.mobiusShift(z, a, false);
+        const Tinv = (z, a) => HyperbolicGeometry.mobiusShift(z, a, true);
+
+        const delta = Tinv(cur, prev);
+        const D = (z) => T(T(Tinv(z, prev), delta), prev);
+        const q = T(Tinv(Tinv({ re: 0, im: 0 }, prev), delta), prev);
+
+        const oldCam = renderer.cameraCenter;
+        const oldAngle = renderer.cameraAngle;
+
+        const rawNewCam = HyperbolicGeometry.mobiusRotateShift(q, oldCam, oldAngle, false);
+        const aNew = renderer.clampCameraCenter(rawNewCam);
+        const t0 = { re: 0.123, im: -0.211 };
+        const y = D(HyperbolicGeometry.mobiusRotateShift(t0, oldCam, oldAngle, true));
+        const u = HyperbolicGeometry.mobiusShift(t0, aNew, true);
+        const newAngle = Math.atan2(y.im, y.re) - Math.atan2(u.im, u.re);
+
+        renderer.cameraCenter = aNew;
+        renderer.cameraAngle = newAngle;
+
+        // 觸控拖曳過程中跳過重型双曲距離搜尋，避免手機每幀額外遍歷導致掉幀；桌面端保留即時更新
+        if (!uiState.hoveredOverlay) {
+          const foundWhileDrag = findNearestLegalOverlay(pt.x, pt.y);
+          if (foundWhileDrag) {
+            uiState.hoveredOverlay = foundWhileDrag;
+          }
+        }
+
+        lastDragViewDisk = cur;
+        renderer.render(state, uiState);
+      }
+
+      function resetPointerState() {
+        isPointerDown = false;
+        hasDraggedPastThreshold = false;
+        pointerDownScreen = null;
+        lastDragViewDisk = null;
+        cachedCanvasRect = null;
+        latestMovePt = null;
+        dragFramePending = false;
+        if (activePointerId !== null && canvas.hasPointerCapture(activePointerId)) {
+          canvas.releasePointerCapture(activePointerId);
+        }
+        activePointerId = null;
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 && e.pointerType === "mouse") return;
+        if (isPointerDown) return;
+        cachedCanvasRect = canvas.getBoundingClientRect();
+        const pt = getCanvasPoint(e);
+        isPointerDown = true;
+        hasDraggedPastThreshold = false;
+        activePointerId = e.pointerId;
+        pointerDownScreen = pt;
+        lastDragViewDisk = screenToClampedViewDisk(pt.x, pt.y);
+        canvas.setPointerCapture(e.pointerId);
+
+        // 手機或滑鼠按壓在合法落點上時，立即顯示半透明預覽棋子與金色進攻線
+        const found = findNearestLegalOverlay(pt.x, pt.y);
+        if (found !== uiState.hoveredOverlay) {
+          uiState.hoveredOverlay = found;
+          canvas.classList.toggle("can-click", Boolean(found));
+          requestRender();
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("pointermove", (e) => {
+        // 情況 A：未按下滑鼠時，更新懸停合法落點預覽
+        if (!isPointerDown) {
+          const pt = getCanvasPoint(e);
+          const found = findNearestLegalOverlay(pt.x, pt.y);
+          if (found !== uiState.hoveredOverlay) {
+            uiState.hoveredOverlay = found;
+            canvas.classList.toggle("can-click", Boolean(found));
+            requestRender();
+          }
+          return;
+        }
+
+        if (e.pointerId !== activePointerId || !lastDragViewDisk || !pointerDownScreen) return;
+
+        // 合併同一螢幕更新週期內的多次高頻觸控事件（coalesced events），避免手機端重複排版與重複計算
+        const coalesced = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : null;
+        const lastEvt = coalesced && coalesced.length > 0 ? coalesced[coalesced.length - 1] : e;
+        latestMovePt = getCanvasPoint(lastEvt);
+
+        if (!dragFramePending) {
+          dragFramePending = true;
+          requestAnimationFrame(() => {
+            dragFramePending = false;
+            if (isPointerDown && latestMovePt) {
+              applyDragStep(latestMovePt);
+            }
+          });
+        }
+      }, { passive: true });
+
+      canvas.addEventListener("pointerup", (e) => {
+        if (!isPointerDown || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        const pt = getCanvasPoint(e);
+        if (dragFramePending && latestMovePt) {
+          dragFramePending = false;
+          applyDragStep(latestMovePt);
+        }
+        const wasClick = !hasDraggedPastThreshold;
+        resetPointerState();
+
+        // 若未超過 5px 拖曳門檻，判定為點擊落子
+        if (wasClick && uiState.canHumanAct) {
+          const hit = findNearestLegalOverlay(pt.x, pt.y);
+          if (hit) {
+            commitMove(hit.move);
+          }
+        }
+      });
+
+      canvas.addEventListener("pointercancel", () => {
+        resetPointerState();
+      });
+
+      canvas.addEventListener("pointerleave", () => {
+        if (!isPointerDown && uiState.hoveredOverlay) {
+          uiState.hoveredOverlay = null;
+          canvas.classList.remove("can-click");
+          requestRender();
+        }
+      });
+
+      // 控制項事件綁定
+      ruleModeSelect.addEventListener("change", (e) => {
+        const nextRule = e.target.value;
+        switchRuleMode(nextRule);
+        showToast(nextRule === "one" ? "已切換為一子模式（36 格固定）· 黑棋幾乎必勝" : "已切換為兩子模式（預設 96 格）");
+      });
+
+      btnNoticeSwitchTwo.addEventListener("click", () => {
+        switchRuleMode("two");
+        showToast("已切換為兩子模式（預設 96 格）");
+      });
+
+      btnEndgameRestart.addEventListener("click", resetGame);
+
+      btnEndgameInspect.addEventListener("click", closeEndgameDialog);
+
+      btnEndgameSwitchTwo.addEventListener("click", () => {
+        switchRuleMode("two");
+        showToast("已切換為兩子模式（預設 96 格）");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (komiLabController && komiLabController.isOpen) {
+            komiLabController.closeModal();
+            return;
+          }
+          if (uiState.showEndgameDialog) {
+            closeEndgameDialog();
+          }
+          return;
+        }
+
+        // 若正在輸入框或貼目實驗室開啟中，不觸發對局操作快捷鍵（K 可切換關閉實驗室）
+        const activeTag = document.activeElement ? document.activeElement.tagName : "";
+        if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") {
+          return;
+        }
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        const key = e.key.toLowerCase();
+        if (key === "k") {
+          e.preventDefault();
+          if (komiLabController) {
+            if (komiLabController.isOpen) komiLabController.closeModal();
+            else komiLabController.openModal();
+          }
+          return;
+        }
+
+        if (komiLabController && komiLabController.isOpen) return;
+
+        if (key === "h") {
+          if (!btnAIHint.disabled) {
+            e.preventDefault();
+            btnAIHint.click();
+          }
+        } else if (key === "l") {
+          e.preventDefault();
+          btnToggleHints.click();
+        } else if (key === "i") {
+          e.preventDefault();
+          btnToggleIds.click();
+        } else if (key === "z" || e.key === "Backspace") {
+          if (!btnUndo.disabled) {
+            e.preventDefault();
+            btnUndo.click();
+          }
+        } else if (key === "r") {
+          e.preventDefault();
+          btnRestart.click();
+        } else if (key === "d") {
+          e.preventDefault();
+          btnDemo.click();
+        } else if (key === "c" || e.key === "0") {
+          e.preventDefault();
+          btnResetView.click();
+        }
+      });
+
+      modeSelect.addEventListener("change", (e) => {
+        cancelAllAIAndTimers();
+        uiState.gameMode = e.target.value;
+        syncLegalMovesAndOverlays();
+        updateUI();
+        requestRender();
+        scheduleAIIfNeeded();
+      });
+
+      aiLevelSelect.addEventListener("change", (e) => {
+        uiState.aiLevel = e.target.value;
+        if (uiState.isDemoRunning) {
+          const wasRunning = true;
+          cancelAllAIAndTimers();
+          if (wasRunning && !uiState.gameOver) {
+            const sessionId = ++uiState.demoSessionId;
+            uiState.isDemoRunning = true;
+            btnDemoLabel.textContent = "暫停演示";
+            btnDemo.classList.add("toggle-active");
+            runDemoStep(sessionId);
+          }
+          return;
+        }
+        cancelAllAIAndTimers();
+        updateUI();
+        requestRender();
+        scheduleAIIfNeeded();
+      });
+
+      sizeSelect.addEventListener("change", (e) => {
+        if (uiState.ruleMode === "one") return;
+        const nextSize = parseInt(e.target.value, 10);
+        rebuildBoardForSize(nextSize);
+        showToast(`已切換為 ${nextSize} 格棋盤並重新開局`);
+      });
+
+      komiSelect.addEventListener("change", (e) => {
+        uiState.komi = parseFloat(e.target.value) || 0;
+        if (uiState.gameOver) {
+          const counts = OthelloRules.countPieces(state.board, tiling, uiState.ruleMode);
+          if (uiState.showEndgameDialog) {
+            openEndgameDialog(counts);
+          }
+          updateUI();
+          return;
+        }
+        if (uiState.isDemoRunning) {
+          cancelAllAIAndTimers();
+          const sessionId = ++uiState.demoSessionId;
+          uiState.isDemoRunning = true;
+          btnDemoLabel.textContent = "暫停演示";
+          btnDemo.classList.add("toggle-active");
+          runDemoStep(sessionId);
+          return;
+        }
+        if (uiState.isAIThinking) {
+          cancelAllAIAndTimers();
+          updateUI();
+          requestRender();
+          scheduleAIIfNeeded();
+        } else {
+          updateUI();
+        }
+      });
+
+      btnAIHint.addEventListener("click", requestAIHint);
+
+      btnToggleHints.addEventListener("click", () => {
+        uiState.showLegalHints = !uiState.showLegalHints;
+        btnToggleHints.classList.toggle("toggle-active", uiState.showLegalHints);
+        requestRender();
+      });
+
+      btnToggleIds.addEventListener("click", () => {
+        uiState.showTileIds = !uiState.showTileIds;
+        btnToggleIds.classList.toggle("toggle-active", uiState.showTileIds);
+        requestRender();
+      });
+
+      btnDemo.addEventListener("click", toggleDemo);
+
+      btnResetView.addEventListener("click", () => {
+        renderer.resetCamera();
+        requestRender();
+      });
+
+      btnUndo.addEventListener("click", () => {
+        if (state.history.length === 0) return;
+        closeEndgameDialog();
+        cancelAllAIAndTimers();
+
+        // 若為人機對戰，悔棋退回到最近一次玩家可行動的盤面
+        let targetLen = state.history.length - 1;
+        if (uiState.gameMode !== "pvp") {
+          const aiSide = uiState.aiSide;
+          while (targetLen > 0) {
+            const rec = state.history[targetLen];
+            if (rec.player !== aiSide && rec.type !== "pass") {
+              break;
+            }
+            targetLen--;
+          }
+        }
+
+        while (targetLen > 0 && state.history[targetLen].type === "pass") {
+          targetLen--;
+        }
+
+        rebuildFromHistory(state.history.slice(0, targetLen));
+        updateUI();
+        requestRender();
+        scheduleAIIfNeeded();
+      });
+
+      btnRestart.addEventListener("click", resetGame);
+
+      // 共用的重算畫布尺寸並重畫函式（同一動畫幀內多次觸發只執行一次）
+      let resizeSyncScheduled = false;
+      function scheduleResizeAndRender() {
+        if (resizeSyncScheduled) return;
+        resizeSyncScheduled = true;
+        requestAnimationFrame(() => {
+          resizeSyncScheduled = false;
+          cachedCanvasRect = null;
+          renderer.resize();
+          requestRender();
+        });
+      }
+
+      window.addEventListener("resize", () => {
+        cachedCanvasRect = null;
+        renderer.resize();
+        requestRender();
+        if (komiLabController && komiLabController.isOpen) {
+          komiLabController.onViewportResize();
+        }
+      });
+
+      // 觀察 canvas 父容器尺寸變化（避免觀察 canvas 本身引起回饋迴圈）
+      if (typeof ResizeObserver !== "undefined" && canvas.parentElement) {
+        const boardStageObserver = new ResizeObserver(() => {
+          scheduleResizeAndRender();
+        });
+        boardStageObserver.observe(canvas.parentElement);
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") {
+          scheduleResizeAndRender();
+        }
+      });
+
+      window.addEventListener("pageshow", () => {
+        scheduleResizeAndRender();
+      });
+
+      window.addEventListener("orientationchange", () => {
+        scheduleResizeAndRender();
+      });
+
+      window.addEventListener("load", () => {
+        scheduleResizeAndRender();
+      });
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          scheduleResizeAndRender();
+        });
+      }
+
+      /**
+       * =========================================================================
+       * 貼目實驗室 (KomiLabController)
+       * 完全獨立於主對局：使用獨立棋盤物件與獨立 Worker 池（不依賴 OthelloRules 或 DOM）
+       * 補強：分差分佈圖、貼目感知驗證重跑、套用到主對局與 CSV 匯出
+       * =========================================================================
+       */
+      const komiLabController = (() => {
+        const backdrop = document.getElementById("komiLabBackdrop");
+        const btnClose = document.getElementById("btnCloseKomiLab");
+        const labWorkerBadge = document.getElementById("labWorkerBadge");
+        const labCoarseTip = document.getElementById("labCoarseTip");
+        const labRuleSelect = document.getElementById("labRuleSelect");
+        const labSizeSelect = document.getElementById("labSizeSelect");
+        const labPlayoutsSelect = document.getElementById("labPlayoutsSelect");
+        const labGamesSelect = document.getElementById("labGamesSelect");
+        const btnLabStart = document.getElementById("btnLabStart");
+        const btnLabStop = document.getElementById("btnLabStop");
+        const labProgressText = document.getElementById("labProgressText");
+        const labProgressBar = document.getElementById("labProgressBar");
+        const labStatusLabel = document.getElementById("labStatusLabel");
+        const labLowSampleWarn = document.getElementById("labLowSampleWarn");
+        const labRecommendText = document.getElementById("labRecommendText");
+        const labVerifyKomiInput = document.getElementById("labVerifyKomiInput");
+        const labVerifyGamesSelect = document.getElementById("labVerifyGamesSelect");
+        const btnLabVerify = document.getElementById("btnLabVerify");
+        const labVerifyResultText = document.getElementById("labVerifyResultText");
+        const labVerifyBiasWarn = document.getElementById("labVerifyBiasWarn");
+        const labHistCanvas = document.getElementById("labHistCanvas");
+        const btnLabApplyMain = document.getElementById("btnLabApplyMain");
+        const btnLabUpdateHint = document.getElementById("btnLabUpdateHint");
+        const btnLabCopyCsv = document.getElementById("btnLabCopyCsv");
+        const btnLabCopyRaw = document.getElementById("btnLabCopyRaw");
+        const labFallbackBox = document.getElementById("labFallbackBox");
+        const labFallbackTextarea = document.getElementById("labFallbackTextarea");
+        const btnLabCloseFallback = document.getElementById("btnLabCloseFallback");
+        const labStatWLD = document.getElementById("labStatWLD");
+        const labStatMeanSE = document.getElementById("labStatMeanSE");
+        const labStatMedianMoves = document.getElementById("labStatMedianMoves");
+        const labStatInvalid = document.getElementById("labStatInvalid");
+        const labKomiTableBody = document.getElementById("labKomiTableBody");
+
+        const hwThreads = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency || 2) : 2;
+        const maxPoolSize = Math.max(1, Math.min(8, hwThreads - 1));
+        labWorkerBadge.textContent = `獨立執行緒池（最多 ${maxPoolSize} 執行緒）`;
+
+        // 獨立自我對弈 Worker 腳本：僅使用 ai-module-src，不依賴 OthelloRules 與 DOM（支援指定 komi）
+        const labWorkerHarness = `
+          self.onmessage = function (e) {
+            const msg = e.data;
+            if (!msg || msg.type !== "run") return;
+            const mode = msg.mode === "single" ? "single" : "pair";
+            const rayTable = msg.rayTable;
+            const edgeNeighbors = msg.edgeNeighbors || [];
+            const initialRing = msg.initialRing || [];
+            const playableMask = msg.playableMask || null;
+            const playouts = Number(msg.playouts) || 100;
+            const komi = Number(msg.komi) || 0;
+            const gameCount = Number(msg.gameCount) || 0;
+            const runId = msg.runId;
+            const N = rayTable.length;
+
+            const ai = self.TwoStoneAI.create({ rayTable, edgeNeighbors }, mode);
+
+            function makeInitialBoard() {
+              const bd = new Int8Array(N);
+              for (let i = 0; i < initialRing.length; i++) {
+                bd[initialRing[i]] = (i % 2 === 0) ? 1 : 2;
+              }
+              return bd;
+            }
+
+            function sameTiles(a, b) {
+              if (!a || !b || a.length !== b.length) return false;
+              if (a.length === 1) return a[0] === b[0];
+              const a0 = Math.min(a[0], a[1]), a1 = Math.max(a[0], a[1]);
+              const b0 = Math.min(b[0], b[1]), b1 = Math.max(b[0], b[1]);
+              return a0 === b0 && a1 === b1;
+            }
+
+            for (let g = 0; g < gameCount; g++) {
+              const t0 = performance.now();
+              const bd = makeInitialBoard();
+              let player = 1;
+              let passes = 0;
+              let moveCount = 0;
+              let passCount = 0;
+              let invalidCount = 0;
+
+              while (passes < 2) {
+                const legalMoves = ai.generateMoves(bd, player);
+                if (legalMoves.length === 0) {
+                  passes++;
+                  passCount++;
+                  player = player === 1 ? 2 : 1;
+                  continue;
+                }
+                passes = 0;
+                const chosen = ai.chooseMove(bd, player, { playouts, komi });
+                let validMove = null;
+                if (chosen && Array.isArray(chosen.tiles)) {
+                  for (let i = 0; i < legalMoves.length; i++) {
+                    if (sameTiles(legalMoves[i].tiles, chosen.tiles)) {
+                      validMove = legalMoves[i];
+                      break;
+                    }
+                  }
+                }
+                if (!validMove) {
+                  invalidCount++;
+                  validMove = legalMoves[0];
+                }
+                for (let i = 0; i < validMove.tiles.length; i++) {
+                  bd[validMove.tiles[i]] = player;
+                }
+                for (let i = 0; i < validMove.flipped.length; i++) {
+                  bd[validMove.flipped[i]] = player;
+                }
+                moveCount++;
+                player = player === 1 ? 2 : 1;
+              }
+
+              let black = 0, white = 0;
+              for (let i = 0; i < N; i++) {
+                if (playableMask && !playableMask[i]) continue;
+                if (bd[i] === 1) black++;
+                else if (bd[i] === 2) white++;
+              }
+              const elapsedMs = performance.now() - t0;
+
+              self.postMessage({
+                type: "gameResult",
+                runId,
+                diff: black - white,
+                moveCount,
+                passCount,
+                invalidCount,
+                elapsedMs
+              });
+            }
+
+            self.postMessage({ type: "workerDone", runId });
+          };
+        `;
+
+        const labWorkerBlob = new Blob([aiModuleSource + "\n" + labWorkerHarness], {
+          type: "application/javascript"
+        });
+        const labWorkerUrl = URL.createObjectURL(labWorkerBlob);
+
+        const labState = {
+          isOpen: false,
+          hasOpenedOnce: false,
+          isRunning: false,
+          runningType: null, // 'main' | 'verify' | null
+          runId: 0,
+          workers: [],
+          activeWorkers: 0,
+          ruleMode: "two",
+          boardSize: 96,
+          playouts: 100,
+          targetGames: 50,
+          completedGames: 0,
+          diffs: [],
+          movesPerGame: [],
+          totalMoves: 0,
+          totalPasses: 0,
+          totalInvalid: 0,
+          totalElapsedMs: 0,
+          wallStartTime: 0,
+          recommendedKomi: null,
+          verifyKomiInputTouched: false,
+          onCompleteCallback: null
+        };
+
+        // 貼目感知驗證重跑的獨立統計狀態
+        const verifyState = {
+          isRunning: false,
+          komi: 0,
+          targetGames: 50,
+          completedGames: 0,
+          blackWins: 0,
+          whiteWins: 0,
+          draws: 0,
+          diffs: [],
+          invalidCount: 0,
+          totalElapsedMs: 0
+        };
+
+        function syncLabSizeControl() {
+          const isOne = labRuleSelect.value === "one";
+          if (isOne) {
+            labSizeSelect.innerHTML = `<option value="36" selected>36 格（固定）</option>`;
+            labSizeSelect.disabled = true;
+          } else {
+            const prevVal = ["60", "96", "132", "180"].includes(labSizeSelect.value)
+              ? labSizeSelect.value
+              : String(currentBoardSize || 96);
+            labSizeSelect.innerHTML = `
+              <option value="60">60 格</option>
+              <option value="96">96 格</option>
+              <option value="132">132 格</option>
+              <option value="180">180 格</option>
+            `;
+            labSizeSelect.value = prevVal;
+            labSizeSelect.disabled = labState.isRunning;
+          }
+          updateActionButtonsState();
+        }
+
+        function terminateLabWorkers() {
+          for (const w of labState.workers) {
+            try {
+              w.terminate();
+            } catch (_) {}
+          }
+          labState.workers = [];
+          labState.activeWorkers = 0;
+        }
+
+        function computeMedian(sortedArr) {
+          const len = sortedArr.length;
+          if (len === 0) return 0;
+          const mid = len >> 1;
+          return (len % 2 === 1)
+            ? sortedArr[mid]
+            : (sortedArr[mid - 1] + sortedArr[mid]) / 2;
+        }
+
+        function sanitizeKomiValue(raw) {
+          const num = Number(raw);
+          if (!Number.isFinite(num)) return 0;
+          const clamped = Math.max(0, Math.min(20, num));
+          return Math.round(clamped * 2) / 2;
+        }
+
+        function getTargetKomiToApply() {
+          const inputVal = sanitizeKomiValue(labVerifyKomiInput.value);
+          if (labState.verifyKomiInputTouched || labState.recommendedKomi === null) {
+            return inputVal;
+          }
+          return labState.recommendedKomi;
+        }
+
+        // 更新「套用到主對局」、「更新貼目提示」與「複製」按鈕可用性
+        function updateActionButtonsState() {
+          const hasData = labState.completedGames > 0;
+          btnLabCopyCsv.disabled = !hasData;
+          btnLabCopyRaw.disabled = !hasData;
+          btnLabUpdateHint.disabled = !hasData || labState.recommendedKomi === null;
+
+          const activeRule = hasData ? labState.ruleMode : labRuleSelect.value;
+          const targetKomi = getTargetKomiToApply();
+          const validOptions = Array.from(komiSelect.options).map(o => Number(o.value));
+
+          if (activeRule === "one") {
+            btnLabApplyMain.disabled = true;
+            btnLabApplyMain.textContent = "套用到主對局（一子不適用）";
+          } else if (!hasData && labState.recommendedKomi === null && !labState.verifyKomiInputTouched) {
+            btnLabApplyMain.disabled = true;
+            btnLabApplyMain.textContent = "套用到主對局（尚無貼目）";
+          } else if (!validOptions.includes(targetKomi)) {
+            btnLabApplyMain.disabled = true;
+            btnLabApplyMain.textContent = `套用到主對局（+${targetKomi} 超出 0–6）`;
+          } else {
+            btnLabApplyMain.disabled = false;
+            btnLabApplyMain.textContent = `套用到主對局（+${targetKomi}）`;
+          }
+        }
+
+        // 分差分佈長條圖（節流每 0.5 秒最多重繪一次，支援高 DPI 與自適應寬度）
+        let chartTimer = null;
+        let lastChartDrawTime = 0;
+
+        function drawHistogramChartNow() {
+          if (!labHistCanvas) return;
+          const parent = labHistCanvas.parentElement;
+          const rect = parent ? parent.getBoundingClientRect() : { width: 600 };
+          const cssW = Math.max(240, Math.floor(rect.width - 20));
+          const cssH = 170;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+          if (labHistCanvas.width !== Math.floor(cssW * dpr) || labHistCanvas.height !== Math.floor(cssH * dpr)) {
+            labHistCanvas.width = Math.floor(cssW * dpr);
+            labHistCanvas.height = Math.floor(cssH * dpr);
+          }
+
+          const ctx = labHistCanvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+
+          const padL = 34;
+          const padR = 14;
+          const padT = 22;
+          const padB = 26;
+          const plotW = Math.max(40, cssW - padL - padR);
+          const plotH = Math.max(40, cssH - padT - padB);
+
+          // 背景格線框
+          ctx.fillStyle = "#0d1117";
+          ctx.fillRect(padL, padT, plotW, plotH);
+          ctx.strokeStyle = "#30363d";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(padL, padT, plotW, plotH);
+
+          const diffs = labState.diffs;
+          if (!diffs || diffs.length === 0) {
+            ctx.fillStyle = "#8b949e";
+            ctx.font = "12px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("尚無分差資料（0 局）", padL + plotW / 2, padT + plotH / 2);
+            return;
+          }
+
+          // 統計各整數分差出現次數
+          const freqMap = new Map();
+          let minD = 0;
+          let maxD = 0;
+          for (let i = 0; i < diffs.length; i++) {
+            const d = Math.round(diffs[i]);
+            freqMap.set(d, (freqMap.get(d) || 0) + 1);
+            if (d < minD) minD = d;
+            if (d > maxD) maxD = d;
+          }
+          const recK = labState.recommendedKomi !== null ? labState.recommendedKomi : 0;
+          minD = Math.min(minD, -2, Math.floor(recK) - 2);
+          maxD = Math.max(maxD, 2, Math.ceil(recK) + 2);
+
+          let maxCount = 1;
+          for (const c of freqMap.values()) {
+            if (c > maxCount) maxCount = c;
+          }
+
+          const span = Math.max(1, maxD - minD + 1);
+          const slotW = plotW / span;
+          const barW = Math.max(2, slotW * 0.72);
+          const xForValue = (val) => padL + ((val - minD + 0.5) / span) * plotW;
+
+          // Y 軸水平參考線與刻度
+          ctx.font = "10px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "right";
+          ctx.textBaseline = "middle";
+          const yTicks = maxCount <= 4 ? maxCount : 4;
+          for (let t = 0; t <= yTicks; t++) {
+            const val = Math.round((maxCount * t) / yTicks);
+            const y = padT + plotH - (val / maxCount) * plotH;
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+            ctx.beginPath();
+            ctx.moveTo(padL, y);
+            ctx.lineTo(padL + plotW, y);
+            ctx.stroke();
+
+            ctx.fillStyle = "#8b949e";
+            ctx.fillText(String(val), padL - 5, y);
+          }
+
+          // 繪製整數分差長條
+          for (let d = minD; d <= maxD; d++) {
+            const cnt = freqMap.get(d) || 0;
+            if (cnt <= 0) continue;
+            const cx = xForValue(d);
+            const bh = (cnt / maxCount) * plotH;
+            const bx = cx - barW / 2;
+            const by = padT + plotH - bh;
+
+            ctx.fillStyle = d > 0
+              ? "rgba(230, 237, 243, 0.72)"
+              : (d < 0 ? "rgba(139, 148, 158, 0.58)" : "rgba(63, 185, 80, 0.72)");
+            ctx.fillRect(bx, by, barW, bh);
+          }
+
+          // X 軸整數刻度
+          ctx.fillStyle = "#8b949e";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          const labelStep = Math.max(1, Math.ceil(span / 12));
+          for (let d = minD; d <= maxD; d++) {
+            if (d === 0 || (d - minD) % labelStep === 0) {
+              ctx.fillText(String(d), xForValue(d), padT + plotH + 5);
+            }
+          }
+
+          // 分差 0 垂直基準線
+          const xZero = xForValue(0);
+          ctx.save();
+          ctx.strokeStyle = "#58a6ff";
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(xZero, padT);
+          ctx.lineTo(xZero, padT + plotH);
+          ctx.stroke();
+          ctx.fillStyle = "#58a6ff";
+          ctx.font = "bold 10px -apple-system, BlinkMacSystemFont, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillText("分差 0", xZero, padT - 3);
+          ctx.restore();
+
+          // 建議貼目垂直標示線
+          if (labState.recommendedKomi !== null) {
+            const xRec = xForValue(labState.recommendedKomi);
+            ctx.save();
+            ctx.strokeStyle = "#ffd700";
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(xRec, padT);
+            ctx.lineTo(xRec, padT + plotH);
+            ctx.stroke();
+            ctx.fillStyle = "#ffd700";
+            ctx.font = "bold 10px -apple-system, BlinkMacSystemFont, sans-serif";
+            ctx.textAlign = Math.abs(xRec - xZero) < 42 ? "left" : "center";
+            ctx.textBaseline = "bottom";
+            const offset = Math.abs(xRec - xZero) < 42 ? 4 : 0;
+            ctx.fillText(`建議 +${labState.recommendedKomi}`, xRec + offset, padT - 3);
+            ctx.restore();
+          }
+        }
+
+        function scheduleChartDraw(forceImmediate = false) {
+          const now = performance.now();
+          if (forceImmediate || now - lastChartDrawTime >= 500) {
+            if (chartTimer) {
+              clearTimeout(chartTimer);
+              chartTimer = null;
+            }
+            lastChartDrawTime = now;
+            drawHistogramChartNow();
+            return;
+          }
+          if (!chartTimer) {
+            const waitMs = Math.max(16, 500 - (now - lastChartDrawTime));
+            chartTimer = setTimeout(() => {
+              chartTimer = null;
+              lastChartDrawTime = performance.now();
+              drawHistogramChartNow();
+            }, waitMs);
+          }
+        }
+
+        function renderVerifyResult() {
+          const vn = verifyState.completedGames;
+          const vtotal = verifyState.targetGames;
+          if (vn === 0 && !verifyState.isRunning) {
+            labVerifyResultText.textContent = "尚未執行驗證重跑（每步 AI 將以指定貼目評估勝負）";
+            labVerifyBiasWarn.style.display = "none";
+            return;
+          }
+          if (vn === 0 && verifyState.isRunning) {
+            labVerifyResultText.textContent = `驗證重跑中：0 / ${vtotal} 局（貼目 +${verifyState.komi}）…`;
+            labVerifyBiasWarn.style.display = "none";
+            return;
+          }
+
+          const pBlack = verifyState.blackWins / vn;
+          const pWhite = verifyState.whiteWins / vn;
+          const pDraw = verifyState.draws / vn;
+          const ci95 = 1.96 * Math.sqrt(Math.max(0, pBlack * (1 - pBlack)) / vn);
+          const bPct = pBlack * 100;
+          const ciPct = ci95 * 100;
+          const wPct = pWhite * 100;
+          const dPct = pDraw * 100;
+
+          const statusTag = verifyState.isRunning ? `進行中 ${vn}/${vtotal} 局` : `完成 ${vn}/${vtotal} 局`;
+          labVerifyResultText.innerHTML =
+            `<strong>[${statusTag} · 貼目 +${verifyState.komi}]</strong><br/>` +
+            `黑勝 ${verifyState.blackWins} / 白勝 ${verifyState.whiteWins} / 平手 ${verifyState.draws}<br/>` +
+            `黑方勝率：<strong>${bPct.toFixed(1)}% ± ${ciPct.toFixed(1)}%</strong>（白 ${wPct.toFixed(1)}% · 平 ${dPct.toFixed(1)}%）`;
+
+          if (!verifyState.isRunning && (bPct < 40 || bPct > 60)) {
+            const favoredSide = bPct > 60 ? "黑" : "白";
+            labVerifyBiasWarn.textContent = `此貼目下仍偏向${favoredSide}方`;
+            labVerifyBiasWarn.style.display = "block";
+          } else {
+            labVerifyBiasWarn.style.display = "none";
+          }
+        }
+
+        function renderLabResults() {
+          const n = labState.completedGames;
+          const total = labState.targetGames;
+          const pct = total > 0 ? Math.min(100, (n / total) * 100) : 0;
+          labProgressBar.style.width = `${pct.toFixed(1)}%`;
+
+          if (n === 0) {
+            labState.recommendedKomi = null;
+            labProgressText.textContent = `進度：0 / ${total} 局 · 平均耗時 — · 預估剩餘 —`;
+            labLowSampleWarn.style.display = "none";
+            labRecommendText.textContent = "建議貼目（komi = 0 推算）：—";
+            labStatWLD.textContent = "—";
+            labStatMeanSE.textContent = "—";
+            labStatMedianMoves.textContent = "—";
+            labStatInvalid.textContent = "0 次";
+            labKomiTableBody.innerHTML = `
+              <tr>
+                <td colspan="4" style="text-align: center; color: var(--text-muted); padding: 14px;">
+                  尚未執行自我對弈，請點擊「開始」
+                </td>
+              </tr>
+            `;
+            updateActionButtonsState();
+            scheduleChartDraw(!labState.isRunning);
+            return;
+          }
+
+          const avgGameMs = labState.totalElapsedMs / n;
+          const activeCount = Math.max(1, labState.activeWorkers || Math.min(maxPoolSize, total));
+          const remainingGames = Math.max(0, total - n);
+          const estRemainingSec = (labState.isRunning && labState.runningType === "main")
+            ? ((remainingGames * avgGameMs) / activeCount) / 1000
+            : 0;
+          const remText = (labState.isRunning && labState.runningType === "main")
+            ? `${estRemainingSec.toFixed(1)} 秒`
+            : "0.0 秒";
+
+          labProgressText.textContent =
+            `進度：${n} / ${total} 局 · 平均每局 ${(avgGameMs / 1000).toFixed(2)} 秒 · 預估剩餘 ${remText}`;
+
+          labLowSampleWarn.style.display = n < 30 ? "block" : "none";
+
+          // 統計貼目 0 時的黑勝／白勝／平手與分差統計量
+          let bWin0 = 0, wWin0 = 0, draw0 = 0;
+          let sumDiff = 0;
+          for (let i = 0; i < n; i++) {
+            const d = labState.diffs[i];
+            sumDiff += d;
+            if (d > 0) bWin0++;
+            else if (d < 0) wWin0++;
+            else draw0++;
+          }
+          const meanDiff = sumDiff / n;
+          let sumSq = 0;
+          for (let i = 0; i < n; i++) {
+            const delta = labState.diffs[i] - meanDiff;
+            sumSq += delta * delta;
+          }
+          const stdDev = n > 1 ? Math.sqrt(sumSq / (n - 1)) : 0;
+          const stdErr = n > 0 ? stdDev / Math.sqrt(n) : 0;
+
+          const sortedDiffs = labState.diffs.slice().sort((a, b) => a - b);
+          const medianDiff = computeMedian(sortedDiffs);
+          const avgMoves = labState.totalMoves / n;
+          const avgPasses = labState.totalPasses / n;
+
+          // 建議貼目：取分差中位數四捨五入到 0.5 倍數；若小於 0 則顯示 0
+          const roundedKomi = Math.max(0, Math.round(medianDiff * 2) / 2);
+          labState.recommendedKomi = roundedKomi;
+          const recKomiText = Number.isInteger(roundedKomi) ? String(roundedKomi) : roundedKomi.toFixed(1);
+          labRecommendText.textContent = `建議貼目（komi = 0 推算）：+${recKomiText}（分差中位數 ${medianDiff.toFixed(1)}）`;
+
+          if (!labState.verifyKomiInputTouched && !verifyState.isRunning) {
+            labVerifyKomiInput.value = String(roundedKomi);
+          }
+
+          labStatWLD.textContent = `${bWin0} 勝 / ${wWin0} 勝 / ${draw0} 平`;
+          labStatMeanSE.textContent = `${meanDiff >= 0 ? "+" : ""}${meanDiff.toFixed(2)} ± ${stdErr.toFixed(2)}`;
+          labStatMedianMoves.textContent = `${medianDiff.toFixed(1)} / ${avgMoves.toFixed(1)} 手（停手 ${avgPasses.toFixed(1)}）`;
+          labStatInvalid.textContent = `${labState.totalInvalid} 次`;
+
+          // 貼目對照表：兩子模式 K = 0..8 (步進 1)，一子模式 K = 0..20 (步進 2)
+          const isOne = labState.ruleMode === "one";
+          const kMax = isOne ? 20 : 8;
+          const kStep = isOne ? 2 : 1;
+          const rowsHtml = [];
+
+          for (let k = 0; k <= kMax; k += kStep) {
+            let bWins = 0, wWins = 0, draws = 0;
+            for (let i = 0; i < n; i++) {
+              const d = labState.diffs[i];
+              if (d > k) bWins++;
+              else if (d < k) wWins++;
+              else draws++;
+            }
+            const pBlack = bWins / n;
+            const pWhite = wWins / n;
+            const pDraw = draws / n;
+            // 95% 信賴區間常態近似：1.96 * sqrt(p * (1 - p) / n)
+            const ci95 = 1.96 * Math.sqrt(Math.max(0, pBlack * (1 - pBlack)) / n);
+            const bPct = Math.round(pBlack * 100);
+            const ciPct = Math.round(ci95 * 100);
+            const wPct = (pWhite * 100).toFixed(1);
+            const dPct = (pDraw * 100).toFixed(1);
+            const isNearRec = Math.abs(k - roundedKomi) <= (kStep / 2);
+
+            rowsHtml.push(`
+              <tr class="${isNearRec ? "highlight-row" : ""}">
+                <td>+${k}</td>
+                <td>${bPct}% ± ${ciPct}%（${bWins}/${n}）</td>
+                <td>${wPct}%</td>
+                <td>${dPct}%</td>
+              </tr>
+            `);
+          }
+          labKomiTableBody.innerHTML = rowsHtml.join("");
+          updateActionButtonsState();
+          scheduleChartDraw(!labState.isRunning);
+        }
+
+        function setControlsRunning(running, runType = null) {
+          labState.isRunning = running;
+          labState.runningType = running ? runType : null;
+          verifyState.isRunning = running && runType === "verify";
+
+          labRuleSelect.disabled = running;
+          labSizeSelect.disabled = running || labRuleSelect.value === "one";
+          labPlayoutsSelect.disabled = running;
+          labGamesSelect.disabled = running;
+
+          btnLabStart.disabled = running;
+          btnLabVerify.disabled = running;
+          labVerifyKomiInput.disabled = running;
+          labVerifyGamesSelect.disabled = running;
+          btnLabStop.disabled = !running;
+
+          if (running) {
+            labStatusLabel.textContent = runType === "verify"
+              ? "驗證建議貼目重跑中…"
+              : "背景自我對弈進行中…";
+          } else {
+            labStatusLabel.textContent = (labState.completedGames > 0 || verifyState.completedGames > 0)
+              ? "已完成 / 已停止"
+              : "待命中";
+          }
+        }
+
+        function stopExperiment() {
+          if (!labState.isRunning) return;
+          labState.runId++;
+          terminateLabWorkers();
+          setControlsRunning(false, null);
+          renderLabResults();
+          renderVerifyResult();
+        }
+
+        function startExperiment(overrideOpts = null, onDone = null) {
+          if (labState.isRunning) return;
+          terminateLabWorkers();
+          const runId = ++labState.runId;
+
+          const rule = overrideOpts ? overrideOpts.ruleMode : labRuleSelect.value;
+          const size = overrideOpts
+            ? overrideOpts.boardSize
+            : (rule === "one" ? 36 : parseInt(labSizeSelect.value, 10));
+          const playouts = overrideOpts ? overrideOpts.playouts : parseInt(labPlayoutsSelect.value, 10);
+          const totalGames = overrideOpts ? overrideOpts.totalGames : parseInt(labGamesSelect.value, 10);
+
+          labState.ruleMode = rule;
+          labState.boardSize = size;
+          labState.playouts = playouts;
+          labState.targetGames = totalGames;
+          labState.completedGames = 0;
+          labState.diffs = [];
+          labState.movesPerGame = [];
+          labState.totalMoves = 0;
+          labState.totalPasses = 0;
+          labState.totalInvalid = 0;
+          labState.totalElapsedMs = 0;
+          labState.recommendedKomi = null;
+          labState.verifyKomiInputTouched = false;
+          labState.wallStartTime = performance.now();
+          labState.onCompleteCallback = onDone;
+
+          setControlsRunning(true, "main");
+          renderLabResults();
+
+          // 建立實驗室專屬的獨立棋盤物件（完全不碰主對局）
+          const labTiling = rule === "one"
+            ? Tiling46.buildOneStoneTiling()
+            : Tiling46.build(size);
+          const aiMode = rule === "one" ? "single" : "pair";
+          const activeRayTable = rule === "one"
+            ? labTiling.oneStoneRayTable
+            : labTiling.rayTable;
+          const edgeNeighbors = rule === "one"
+            ? []
+            : labTiling.tiles.map(t => t.edgeNeighbors.filter(x => x).map(x => x.tileId));
+          const playableMask = labTiling.tiles.map(t => (t.isPlayable ? 1 : 0));
+
+          const workerCount = Math.min(maxPoolSize, totalGames);
+          const baseBatch = Math.floor(totalGames / workerCount);
+          const remainder = totalGames % workerCount;
+          labState.activeWorkers = workerCount;
+
+          for (let wIdx = 0; wIdx < workerCount; wIdx++) {
+            const assignedGames = baseBatch + (wIdx < remainder ? 1 : 0);
+            if (assignedGames <= 0) {
+              labState.activeWorkers--;
+              continue;
+            }
+            const worker = new Worker(labWorkerUrl);
+            worker.onmessage = (e) => {
+              const data = e.data;
+              if (!data || data.runId !== labState.runId) return;
+
+              if (data.type === "gameResult") {
+                labState.completedGames++;
+                labState.diffs.push(data.diff);
+                labState.movesPerGame.push(data.moveCount);
+                labState.totalMoves += data.moveCount;
+                labState.totalPasses += data.passCount;
+                labState.totalInvalid += data.invalidCount;
+                labState.totalElapsedMs += data.elapsedMs;
+                renderLabResults();
+              } else if (data.type === "workerDone") {
+                try {
+                  worker.terminate();
+                } catch (_) {}
+                labState.activeWorkers = Math.max(0, labState.activeWorkers - 1);
+                if (labState.activeWorkers === 0) {
+                  labState.workers = [];
+                  setControlsRunning(false, null);
+                  renderLabResults();
+                  const cb = labState.onCompleteCallback;
+                  labState.onCompleteCallback = null;
+                  if (cb) cb(labState);
+                }
+              }
+            };
+            labState.workers.push(worker);
+            worker.postMessage({
+              type: "run",
+              runId,
+              mode: aiMode,
+              rayTable: activeRayTable,
+              edgeNeighbors,
+              initialRing: labTiling.initialRing,
+              playableMask,
+              playouts,
+              komi: 0,
+              gameCount: assignedGames
+            });
+          }
+        }
+
+        // 貼目感知驗證重跑（每步 chooseMove 傳入指定 komi，終局依 黑子數 > 白子數 + komi 判定）
+        function startVerifyExperiment(overrideOpts = null, onDone = null) {
+          if (labState.isRunning) return;
+          terminateLabWorkers();
+          const runId = ++labState.runId;
+
+          const rule = overrideOpts ? overrideOpts.ruleMode : labRuleSelect.value;
+          const size = overrideOpts
+            ? overrideOpts.boardSize
+            : (rule === "one" ? 36 : parseInt(labSizeSelect.value, 10));
+          const playouts = overrideOpts ? overrideOpts.playouts : parseInt(labPlayoutsSelect.value, 10);
+          const verifyKomi = overrideOpts
+            ? sanitizeKomiValue(overrideOpts.komi)
+            : sanitizeKomiValue(labVerifyKomiInput.value);
+          const totalGames = overrideOpts
+            ? overrideOpts.totalGames
+            : parseInt(labVerifyGamesSelect.value, 10);
+
+          labVerifyKomiInput.value = String(verifyKomi);
+
+          verifyState.komi = verifyKomi;
+          verifyState.targetGames = totalGames;
+          verifyState.completedGames = 0;
+          verifyState.blackWins = 0;
+          verifyState.whiteWins = 0;
+          verifyState.draws = 0;
+          verifyState.diffs = [];
+          verifyState.invalidCount = 0;
+          verifyState.totalElapsedMs = 0;
+          labState.onCompleteCallback = onDone;
+
+          setControlsRunning(true, "verify");
+          renderVerifyResult();
+
+          const labTiling = rule === "one"
+            ? Tiling46.buildOneStoneTiling()
+            : Tiling46.build(size);
+          const aiMode = rule === "one" ? "single" : "pair";
+          const activeRayTable = rule === "one"
+            ? labTiling.oneStoneRayTable
+            : labTiling.rayTable;
+          const edgeNeighbors = rule === "one"
+            ? []
+            : labTiling.tiles.map(t => t.edgeNeighbors.filter(x => x).map(x => x.tileId));
+          const playableMask = labTiling.tiles.map(t => (t.isPlayable ? 1 : 0));
+
+          const workerCount = Math.min(maxPoolSize, totalGames);
+          const baseBatch = Math.floor(totalGames / workerCount);
+          const remainder = totalGames % workerCount;
+          labState.activeWorkers = workerCount;
+
+          for (let wIdx = 0; wIdx < workerCount; wIdx++) {
+            const assignedGames = baseBatch + (wIdx < remainder ? 1 : 0);
+            if (assignedGames <= 0) {
+              labState.activeWorkers--;
+              continue;
+            }
+            const worker = new Worker(labWorkerUrl);
+            worker.onmessage = (e) => {
+              const data = e.data;
+              if (!data || data.runId !== labState.runId) return;
+
+              if (data.type === "gameResult") {
+                verifyState.completedGames++;
+                verifyState.diffs.push(data.diff);
+                verifyState.invalidCount += data.invalidCount;
+                verifyState.totalElapsedMs += data.elapsedMs;
+
+                // 終局勝負以「黑子數 > 白子數 + 貼目」判定（即 diff > verifyKomi）
+                if (data.diff > verifyState.komi) {
+                  verifyState.blackWins++;
+                } else if (data.diff < verifyState.komi) {
+                  verifyState.whiteWins++;
+                } else {
+                  verifyState.draws++;
+                }
+                renderVerifyResult();
+              } else if (data.type === "workerDone") {
+                try {
+                  worker.terminate();
+                } catch (_) {}
+                labState.activeWorkers = Math.max(0, labState.activeWorkers - 1);
+                if (labState.activeWorkers === 0) {
+                  labState.workers = [];
+                  setControlsRunning(false, null);
+                  renderVerifyResult();
+                  updateActionButtonsState();
+                  const cb = labState.onCompleteCallback;
+                  labState.onCompleteCallback = null;
+                  if (cb) cb(verifyState);
+                }
+              }
+            };
+            labState.workers.push(worker);
+            worker.postMessage({
+              type: "run",
+              runId,
+              mode: aiMode,
+              rayTable: activeRayTable,
+              edgeNeighbors,
+              initialRing: labTiling.initialRing,
+              playableMask,
+              playouts,
+              komi: verifyKomi,
+              gameCount: assignedGames
+            });
+          }
+        }
+
+        // 套用到主對局（不重置主對局盤面）
+        function applyKomiToMainGame() {
+          const activeRule = labState.completedGames > 0 ? labState.ruleMode : labRuleSelect.value;
+          if (activeRule === "one") return;
+          const targetKomi = getTargetKomiToApply();
+          const validOptions = Array.from(komiSelect.options).map(o => Number(o.value));
+          if (!validOptions.includes(targetKomi)) return;
+
+          komiSelect.value = String(targetKomi);
+          uiState.komi = targetKomi;
+          if (uiState.gameOver) {
+            const counts = OthelloRules.countPieces(state.board, tiling, uiState.ruleMode);
+            if (uiState.showEndgameDialog) {
+              openEndgameDialog(counts);
+            }
+            updateUI();
+          } else if (uiState.isDemoRunning) {
+            cancelAllAIAndTimers();
+            const sessionId = ++uiState.demoSessionId;
+            uiState.isDemoRunning = true;
+            btnDemoLabel.textContent = "暫停演示";
+            btnDemo.classList.add("toggle-active");
+            runDemoStep(sessionId);
+          } else if (uiState.isAIThinking) {
+            cancelAllAIAndTimers();
+            updateUI();
+            requestRender();
+            scheduleAIIfNeeded();
+          } else {
+            updateUI();
+          }
+          showToast(`已將貼目 +${targetKomi} 套用到主對局`);
+        }
+
+        // 更新執行期 KOMI_HINTS 並刷新主對局貼目提示列
+        function updateRuntimeKomiHint() {
+          if (labState.recommendedKomi === null) return;
+          const recText = Number.isInteger(labState.recommendedKomi)
+            ? String(labState.recommendedKomi)
+            : labState.recommendedKomi.toFixed(1);
+          if (labState.ruleMode === "two") {
+            KOMI_HINTS[labState.boardSize] = `約 +${recText}`;
+            updateKomiHintText();
+            showToast(`已更新 ${labState.boardSize} 格貼目提示為「約 +${recText}」`);
+          } else {
+            KOMI_HINTS[36] = `約 +${recText}`;
+            updateKomiHintText();
+            showToast(`已記錄一子模式建議貼目約 +${recText}`);
+          }
+        }
+
+        function buildSummaryCsvText() {
+          const n = labState.completedGames;
+          const ruleLabel = labState.ruleMode === "one" ? "一子模式" : "兩子模式";
+          let bWin0 = 0, wWin0 = 0, draw0 = 0, sumDiff = 0;
+          for (let i = 0; i < n; i++) {
+            const d = labState.diffs[i];
+            sumDiff += d;
+            if (d > 0) bWin0++;
+            else if (d < 0) wWin0++;
+            else draw0++;
+          }
+          const meanDiff = n > 0 ? sumDiff / n : 0;
+          let sumSq = 0;
+          for (let i = 0; i < n; i++) {
+            const delta = labState.diffs[i] - meanDiff;
+            sumSq += delta * delta;
+          }
+          const stdErr = n > 1 ? Math.sqrt(sumSq / (n - 1)) / Math.sqrt(n) : 0;
+          const sortedDiffs = labState.diffs.slice().sort((a, b) => a - b);
+          const medianDiff = computeMedian(sortedDiffs);
+          const avgMoves = n > 0 ? labState.totalMoves / n : 0;
+          const recKomi = labState.recommendedKomi !== null ? labState.recommendedKomi : 0;
+
+          const lines = [];
+          lines.push("區塊,項目,數值");
+          lines.push(`實驗參數,規則,${ruleLabel}`);
+          lines.push(`實驗參數,棋盤格數,${labState.boardSize}`);
+          lines.push(`實驗參數,每步模擬次數,${labState.playouts}`);
+          lines.push(`實驗參數,已完成局數,${n}`);
+          lines.push(`摘要統計,黑勝(貼目0),${bWin0}`);
+          lines.push(`摘要統計,白勝(貼目0),${wWin0}`);
+          lines.push(`摘要統計,平手(貼目0),${draw0}`);
+          lines.push(`摘要統計,平均分差,${meanDiff.toFixed(2)}`);
+          lines.push(`摘要統計,標準誤,${stdErr.toFixed(2)}`);
+          lines.push(`摘要統計,分差中位數,${medianDiff.toFixed(1)}`);
+          lines.push(`摘要統計,建議貼目,${recKomi}`);
+          lines.push(`摘要統計,平均手數,${avgMoves.toFixed(1)}`);
+          lines.push(`摘要統計,AI無效步次數,${labState.totalInvalid}`);
+          lines.push("");
+          lines.push("貼目K,黑方勝率(%),95%信賴區間(%),白方勝率(%),平手率(%)");
+
+          const isOne = labState.ruleMode === "one";
+          const kMax = isOne ? 20 : 8;
+          const kStep = isOne ? 2 : 1;
+          for (let k = 0; k <= kMax; k += kStep) {
+            let bWins = 0, wWins = 0, draws = 0;
+            for (let i = 0; i < n; i++) {
+              const d = labState.diffs[i];
+              if (d > k) bWins++;
+              else if (d < k) wWins++;
+              else draws++;
+            }
+            const pBlack = n > 0 ? bWins / n : 0;
+            const pWhite = n > 0 ? wWins / n : 0;
+            const pDraw = n > 0 ? draws / n : 0;
+            const ci95 = n > 0 ? 1.96 * Math.sqrt(Math.max(0, pBlack * (1 - pBlack)) / n) : 0;
+            lines.push(`${k},${(pBlack * 100).toFixed(1)},${(ci95 * 100).toFixed(1)},${(pWhite * 100).toFixed(1)},${(pDraw * 100).toFixed(1)}`);
+          }
+          return lines.join("\n");
+        }
+
+        function buildRawDiffCsvText() {
+          const lines = ["局次,分差(黑減白),總手數"];
+          for (let i = 0; i < labState.diffs.length; i++) {
+            const mv = labState.movesPerGame[i] !== undefined ? labState.movesPerGame[i] : "";
+            lines.push(`${i + 1},${labState.diffs[i]},${mv}`);
+          }
+          return lines.join("\n");
+        }
+
+        async function copyTextWithFallback(text, successMsg) {
+          let copied = false;
+          if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            try {
+              await navigator.clipboard.writeText(text);
+              copied = true;
+            } catch (_) {
+              copied = false;
+            }
+          }
+          if (!copied) {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = text;
+              ta.style.position = "fixed";
+              ta.style.left = "-9999px";
+              document.body.appendChild(ta);
+              ta.select();
+              copied = document.execCommand("copy");
+              document.body.removeChild(ta);
+            } catch (_) {
+              copied = false;
+            }
+          }
+          if (copied) {
+            labFallbackBox.classList.remove("open");
+            showToast(successMsg);
+          } else {
+            labFallbackTextarea.value = text;
+            labFallbackBox.classList.add("open");
+            labFallbackTextarea.focus();
+            labFallbackTextarea.select();
+          }
+        }
+
+        function openModal() {
+          if (!labState.hasOpenedOnce && !labState.isRunning) {
+            labRuleSelect.value = uiState.ruleMode;
+            syncLabSizeControl();
+            if (uiState.ruleMode === "two") {
+              labSizeSelect.value = String(currentBoardSize);
+            }
+            labState.hasOpenedOnce = true;
+          }
+          const isCoarse = typeof window.matchMedia === "function" &&
+            window.matchMedia("(pointer: coarse)").matches;
+          labCoarseTip.style.display = isCoarse ? "block" : "none";
+
+          labState.isOpen = true;
+          backdrop.classList.add("open");
+          renderLabResults();
+          renderVerifyResult();
+          scheduleChartDraw(true);
+        }
+
+        function closeModal() {
+          // 關閉面板時，若實驗正在進行則不中斷，繼續在背景執行
+          labState.isOpen = false;
+          backdrop.classList.remove("open");
+        }
+
+        btnOpenKomiLab.addEventListener("click", openModal);
+        btnClose.addEventListener("click", closeModal);
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) closeModal();
+        });
+        labRuleSelect.addEventListener("change", syncLabSizeControl);
+        btnLabStart.addEventListener("click", () => startExperiment());
+        btnLabStop.addEventListener("click", stopExperiment);
+        btnLabVerify.addEventListener("click", () => startVerifyExperiment());
+        labVerifyKomiInput.addEventListener("input", () => {
+          labState.verifyKomiInputTouched = true;
+          updateActionButtonsState();
+        });
+        btnLabApplyMain.addEventListener("click", applyKomiToMainGame);
+        btnLabUpdateHint.addEventListener("click", updateRuntimeKomiHint);
+        btnLabCopyCsv.addEventListener("click", () => {
+          copyTextWithFallback(buildSummaryCsvText(), "已將實驗摘要與貼目對照表複製為 CSV");
+        });
+        btnLabCopyRaw.addEventListener("click", () => {
+          copyTextWithFallback(buildRawDiffCsvText(), "已將每局原始分差與手數複製為 CSV");
+        });
+        btnLabCloseFallback.addEventListener("click", () => {
+          labFallbackBox.classList.remove("open");
+        });
+
+        window.addEventListener("beforeunload", () => {
+          terminateLabWorkers();
+          URL.revokeObjectURL(labWorkerUrl);
+        });
+
+        return {
+          get isOpen() {
+            return labState.isOpen;
+          },
+          openModal,
+          closeModal,
+          onViewportResize: () => scheduleChartDraw(true)
+        };
+      })();
+
+      // 啟動初始化
+      syncRuleModeControls();
+      renderer.resize();
+      resetGame();
+      scheduleResizeAndRender();
+    })();
+  </script>
+</body>
+</html>
